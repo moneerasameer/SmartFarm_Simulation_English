@@ -212,14 +212,19 @@ export function growthStage(profile, ageDays, growthDays, override = '') {
  */
 export function defaultFields(zones, seasonDate) {
   const offsets = { A: 72, B: 38, C: 50, D: 58 };
+  // Field A starts as bare, unplanted land: the dashboard shows it as a
+  // soil-suitability check ("is this soil ready for this crop?") instead of a
+  // growth stage, and the 3D twin shows no crop there until it is planted.
+  const fallowFieldId = 'A';
   return zones.map((zone) => {
     const crop = CROPS[zone.crop] ? zone.crop : 'tomato';
     const profile = CROPS[crop];
+    const fallow = zone.id === fallowFieldId;
     return {
       id: zone.id,
       name: zone.name,
       crop,
-      plantingDate: isoDate(addDays(seasonDate, -(offsets[zone.id] ?? 45))),
+      plantingDate: fallow ? null : isoDate(addDays(seasonDate, -(offsets[zone.id] ?? 45))),
       plantingOrigin: ORIGIN.synthetic,
       growthDays: profile.growthDays[0],
       dry: profile.soil.dry,

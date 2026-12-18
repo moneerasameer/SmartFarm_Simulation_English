@@ -319,6 +319,15 @@ async function init() {
       farmIntel.setApiForecast(forecast);
       refreshFarmIntel();
     },
+    onReplantAll: () => {
+      farmIntel.fields.forEach((field) => {
+        farmIntel.configureField(field.id, {
+          plantingDate: farmIntel.seasonDate, origin: ORIGIN.user, stageOverride: '', indicator: null,
+        });
+      });
+      farmIntelView.refreshFieldInputs(farmIntel.fields);
+      refreshFarmIntel();
+    },
   });
   farmIntelView.buildFields(farmIntel.fields);
   farmIntelView.setSeasonDate(farmIntel.seasonDate);

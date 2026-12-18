@@ -41,13 +41,17 @@ function fieldCardTemplate(field, profile) {
     </div>
     <div class="field-card-row" data-el="harvest-row"><span data-el="harvest-label">Harvest</span><span data-el="harvest-value">—</span></div>
     <div class="field-card-stress" data-el="stress"></div>
+    <div class="field-card-preplant" data-el="preplant">
+      <div class="field-card-verdict" data-el="verdict">—</div>
+      <button type="button" class="btn btn-primary btn-small field-card-plant-btn" data-el="plant-btn">🌱 Plant now</button>
+    </div>
     <div class="field-card-rec" data-el="rec"></div>
     <div class="field-card-config">
       <label>Crop<select data-el="crop">${cropOptions}</select></label>
       <label>Stage override<select data-el="stage">${stageOptions}</select></label>
       <label>Dry threshold (%)<input type="number" data-el="dry" min="1" max="99" value="${field.dry}" /></label>
       <label>Wet threshold (%)<input type="number" data-el="wet" min="2" max="100" value="${field.wet}" /></label>
-      <label>Planting date<input type="date" data-el="planting" value="${field.plantingDate}" /></label>
+      <label>Planting date<input type="date" data-el="planting" value="${field.plantingDate || ''}" /></label>
       <label>Growth duration (days)<input type="number" data-el="growthdays" min="20" max="400" value="${field.growthDays}" /></label>
       <label class="full">Maturity indicator <span data-el="indicator-label"></span>
         <div class="field-card-indicator">
@@ -65,7 +69,7 @@ const HEALTH_TEXT = {
 };
 
 export class FarmIntelView {
-  constructor({ onFieldChange, onIndicatorImage, onSelectField, onModeChange, onSeasonChange, onScenarioChange, onFetchForecast }) {
+  constructor({ onFieldChange, onIndicatorImage, onSelectField, onModeChange, onSeasonChange, onScenarioChange, onFetchForecast, onReplantAll }) {
     this.onFieldChange = onFieldChange;
     this.onIndicatorImage = onIndicatorImage;
     this.onSelectField = onSelectField;
@@ -73,10 +77,12 @@ export class FarmIntelView {
     this.onSeasonChange = onSeasonChange;
     this.onScenarioChange = onScenarioChange;
     this.onFetchForecast = onFetchForecast;
+    this.onReplantAll = onReplantAll;
 
     this.el = {
       modeSelect: $('engine-mode-select'),
       seasonInput: $('season-date-input'),
+      replantBtn: $('replant-all-btn'),
       modeChip: $('decision-mode-chip'),
       headline: $('decision-headline'),
       reasons: $('decision-reasons'),
@@ -103,6 +109,7 @@ export class FarmIntelView {
     this.el.seasonInput.addEventListener('change', () => this.onSeasonChange(this.el.seasonInput.value));
     this.el.scenarioSelect.addEventListener('change', () => this.onScenarioChange(this.el.scenarioSelect.value));
     this.el.fetchBtn.addEventListener('click', () => this.fetchForecast());
+    this.el.replantBtn.addEventListener('click', () => this.onReplantAll());
     this.el.clearNotifications.addEventListener('click', () => {
       this.el.notifList.querySelectorAll('li.resolved').forEach((li) => li.remove());
     });
@@ -146,6 +153,7 @@ export class FarmIntelView {
         planting: grab('planting'), growthdays: grab('growthdays'),
         indicatorLabel: grab('indicator-label'), indicatorValue: grab('indicator-value'),
         indicatorImage: grab('indicator-image'), indicatorNote: grab('indicator-note'),
+        verdict: grab('verdict'), plantBtn: grab('plant-btn'),
       };
       this.fieldEls[field.id] = refs;
 
@@ -162,6 +170,9 @@ export class FarmIntelView {
       refs.wet.addEventListener('change', () => this.onFieldChange(field.id, { wet: refs.wet.value }));
       refs.planting.addEventListener('change', () => this.onFieldChange(field.id, { plantingDate: refs.planting.value, origin: ORIGIN.user }));
       refs.growthdays.addEventListener('change', () => this.onFieldChange(field.id, { growthDays: refs.growthdays.value }));
+      refs.plantBtn.addEventListener('click', () => {
+        this.onFieldChange(field.id, { plantingDate: this.el.seasonInput.value, origin: ORIGIN.user });
+      });
       refs.indicatorValue.addEventListener('change', () => {
         const value = Number(refs.indicatorValue.value);
         if (Number.isFinite(value)) {
@@ -195,6 +206,23 @@ export class FarmIntelView {
     Object.entries(this.fieldEls).forEach(([id, refs]) => refs.card.classList.toggle('selected', id === fieldId));
   }
 
+  /** Sync the field-card inputs to a bulk programmatic change (e.g. "replant all"). */
+  refreshFieldInputs(fields) {
+    fields.forEach((field) => {
+      const refs = this.fieldEls[field.id];
+      if (!refs) return;
+      if (refs.crop.value !== field.crop) {
+        refs.crop.value = field.crop;
+        this.rebuildStageOptions(field.id, cropProfile(field.crop));
+      }
+      refs.stage.value = field.stageOverride || '';
+      refs.dry.value = field.dry;
+      refs.wet.value = field.wet;
+      refs.planting.value = field.plantingDate;
+      refs.growthdays.value = field.growthDays;
+    });
+  }
+
   /** @param {object} snapshot FarmIntelligence snapshot (see farm-intel.js) */
   render(snapshot) {
     this.el.modeChip.textContent = snapshot.mode;
@@ -225,28 +253,53 @@ export class FarmIntelView {
       const refs = this.fieldEls[field.id];
       if (!refs) return;
       const status = field.health.status;
+      const fallow = !field.config.plantingDate;
       if (status === 'healthy') healthyCount += 1;
       else if (status === 'ready') readyCount += 1;
       else if (status === 'attention' || status === 'critical') attentionCount += 1;
 
-      refs.card.className = `field-card ${status}${this.selected === field.id ? ' selected' : ''}`;
+      refs.card.className = `field-card ${status}${fallow ? ' fallow' : ''}${this.selected === field.id ? ' selected' : ''}`;
       refs.name.textContent = `${field.name} · ${field.profile.name}`;
-      refs.status.textContent = HEALTH_TEXT[status];
       const soilText = Number.isFinite(field.soil) ? `${field.soil.toFixed(1)} %` : 'no data';
-      refs.sub.textContent = `Stage: ${field.stage.name} · Soil: ${soilText}${field.irrigating ? ' · 💧 irrigating' : ''}`;
 
-      const h = field.harvest;
-      refs.harvestValue.textContent = `${h.label}${h.daysRemaining !== null && h.status !== 'ready' ? ` (~${h.daysRemaining} d)` : ''}`;
-      refs.harvestValue.title = h.recommendation || '';
+      if (fallow) {
+        refs.status.textContent = 'Bare soil — checking';
+        refs.sub.textContent = `Not yet planted · Soil moisture: ${soilText}`;
+        const suitability = field.health.suitability;
+        let verdictClass = 'marginal';
+        let verdictText = 'No soil reading yet — waiting for telemetry before deciding.';
+        if (Number.isFinite(suitability)) {
+          if (suitability >= 70) {
+            verdictClass = 'suitable';
+            verdictText = `Soil suitability ${suitability}/100 for ${field.profile.name.toLowerCase()} — conditions look suitable for planting.`;
+          } else if (suitability >= 40) {
+            verdictClass = 'marginal';
+            verdictText = `Soil suitability ${suitability}/100 for ${field.profile.name.toLowerCase()} — marginal; irrigate or wait before planting.`;
+          } else {
+            verdictClass = 'unsuitable';
+            verdictText = `Soil suitability ${suitability}/100 for ${field.profile.name.toLowerCase()} — not suitable yet; fix soil moisture first.`;
+          }
+        }
+        refs.verdict.className = `field-card-verdict ${verdictClass}`;
+        refs.verdict.textContent = verdictText;
+        refs.rec.textContent = 'Measuring soil moisture and checking it against the chosen crop\'s requirements before planting (no soil moisture/temperature evidence is used to judge ripeness later — only to judge whether it is a reasonable time to plant).';
+      } else {
+        refs.status.textContent = HEALTH_TEXT[status];
+        refs.sub.textContent = `Stage: ${field.stage.name} · Soil: ${soilText}${field.irrigating ? ' · 💧 irrigating' : ''}`;
 
-      refs.stress.textContent = '';
-      field.health.stresses.forEach((item) => {
-        const line = document.createElement('div');
-        line.className = item.level === 'critical' ? 'critical' : '';
-        line.textContent = `• ${item.text}`;
-        refs.stress.appendChild(line);
-      });
-      refs.rec.textContent = h.recommendation || '';
+        const h = field.harvest;
+        refs.harvestValue.textContent = `${h.label}${h.daysRemaining !== null && h.status !== 'ready' ? ` (~${h.daysRemaining} d)` : ''}`;
+        refs.harvestValue.title = h.recommendation || '';
+
+        refs.stress.textContent = '';
+        field.health.stresses.forEach((item) => {
+          const line = document.createElement('div');
+          line.className = item.level === 'critical' ? 'critical' : '';
+          line.textContent = `• ${item.text}`;
+          refs.stress.appendChild(line);
+        });
+        refs.rec.textContent = h.recommendation || '';
+      }
 
       refs.indicatorLabel.textContent = `(${field.profile.indicator.label}, ≥ ${field.profile.indicator.threshold} %)`;
       if (document.activeElement !== refs.indicatorValue && field.config.indicator) {

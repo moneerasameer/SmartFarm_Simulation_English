@@ -298,12 +298,102 @@ export function createWorld({ canvas, labelsContainer }) {
 
   /* ---------------- crop fields ---------------- */
   const zoneVisuals = {};
-  const cropHeadMaterials = {
-    tomato: new THREE.MeshStandardMaterial({ color: 0x3f8f3a, roughness: 0.8 }),
-    maize: new THREE.MeshStandardMaterial({ color: 0x7e9c3e, roughness: 0.8 }),
-    lettuce: new THREE.MeshStandardMaterial({ color: 0x6fb548, roughness: 0.75 }),
-    beans: new THREE.MeshStandardMaterial({ color: 0x2f7d44, roughness: 0.8 }),
-  };
+  // Shared dummy used to (re)compute every plant-part instance matrix, including
+  // once at build time (growth = 1) and every time setFarmIntel() runs.
+  const growthDummy = new THREE.Object3D();
+
+  /**
+   * Per-crop plant anatomy: a stem/stalk plus one or more distinct fruit/head
+   * parts, so each of the six crops is recognisable at a glance (not just a
+   * generic sphere on a stick). Each offset is one sub-instance of that part
+   * per plant (e.g. three tomatoes per plant); `rot` is a fixed local
+   * [x, y, z] tilt, `minGrowth` hides a fruiting part until the plant has
+   * grown past that fraction of its cycle (0 = always visible, grows with the
+   * stem), and `tint` marks parts that receive the ripeness colour change.
+   */
+  function cropPartDefs(crop) {
+    const stem = {
+      key: 'stem', geometry: new THREE.CylinderGeometry(0.06, 0.08, 0.58, 5), color: 0x3a6b2e,
+      offsets: [{ dy: 0.29 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
+    };
+    switch (crop) {
+      case 'maize':
+        return [
+          {
+            key: 'stalk', geometry: new THREE.CylinderGeometry(0.06, 0.1, 1.35, 6), color: 0x3a6b2e,
+            offsets: [{ dy: 0.675 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
+          },
+          {
+            key: 'tassel', geometry: new THREE.ConeGeometry(0.07, 0.3, 5), color: 0xb08d3e,
+            offsets: [{ dy: 1.5 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.45,
+          },
+          {
+            key: 'ear', geometry: new THREE.ConeGeometry(0.16, 0.55, 6), color: 0x7e9c3e,
+            offsets: [{ dx: 0.15, dy: 0.95, dz: 0.03 }], scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
+          },
+        ];
+      case 'lettuce':
+        return [
+          {
+            key: 'core', geometry: new THREE.SphereGeometry(0.3, 8, 6), color: 0x6fb548,
+            offsets: [{ dy: 0.22 }], scaleXYZ: [1.08, 0.56, 1.08], tint: true, minGrowth: 0,
+          },
+          {
+            key: 'outer', geometry: new THREE.SphereGeometry(0.4, 8, 6), color: 0x79c257,
+            offsets: [{ dy: 0.13 }], scaleXYZ: [1.3, 0.34, 1.3], tint: true, minGrowth: 0,
+          },
+        ];
+      case 'beans':
+        return [
+          stem,
+          {
+            key: 'pods', geometry: new THREE.CapsuleGeometry(0.045, 0.22, 2, 6), color: 0x2f7d44,
+            offsets: [
+              { dx: 0.1, dy: 0.5, dz: 0.05, rot: [1.2, 0.4, 0] },
+              { dx: -0.08, dy: 0.4, dz: -0.06, rot: [1.3, -0.3, 0] },
+            ],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35,
+          },
+        ];
+      case 'pepper':
+        return [
+          stem,
+          {
+            key: 'fruit', geometry: new THREE.BoxGeometry(0.17, 0.22, 0.17), color: 0x3f8f3a,
+            offsets: [
+              { dx: 0.11, dy: 0.5, dz: 0.05, rot: [0, 0.3, 0] },
+              { dx: -0.1, dy: 0.42, dz: -0.04, rot: [0, -0.25, 0] },
+            ],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
+          },
+        ];
+      case 'cucumber':
+        return [
+          stem,
+          {
+            key: 'fruit', geometry: new THREE.CapsuleGeometry(0.06, 0.4, 2, 6), color: 0x2f7d44,
+            offsets: [
+              { dx: 0.13, dy: 0.42, dz: 0.04, rot: [1.5, 0.2, 0] },
+              { dx: -0.1, dy: 0.32, dz: -0.05, rot: [1.4, -0.3, 0] },
+            ],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
+          },
+        ];
+      default: // tomato
+        return [
+          stem,
+          {
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.095, 7, 6), color: 0x3f8f3a,
+            offsets: [
+              { dx: 0.09, dy: 0.62, dz: 0.05 },
+              { dx: -0.08, dy: 0.56, dz: -0.06 },
+              { dx: 0.02, dy: 0.7, dz: 0.08 },
+            ],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35,
+          },
+        ];
+    }
+  }
 
   SITE.zones.forEach((zone) => {
     const group = new THREE.Group();
@@ -325,67 +415,48 @@ export function createWorld({ canvas, labelsContainer }) {
     addBox(group, [0.28, 0.18, zone.size.z + 0.3], [zone.center.x - halfX, 0.58, zone.center.z], edgeMaterial, { castShadow: false });
     addBox(group, [0.28, 0.18, zone.size.z + 0.3], [zone.center.x + halfX, 0.58, zone.center.z], edgeMaterial, { castShadow: false });
 
-    // plants (instanced: one draw call per part)
+    // plants (instanced: one draw call per plant part, e.g. stem + fruit cluster)
     const rnd = mulberry32(101 + zone.id.charCodeAt(0) * 17);
     const rows = 4;
     const cols = 8;
-    const count = rows * cols;
-    const stemGeometry = new THREE.CylinderGeometry(0.055, 0.075, 0.62, 5);
     const crop = zone.crop;
-    let headGeometry;
-    let headOffset;
-    let headScale;
-    if (crop === 'maize') {
-      headGeometry = new THREE.ConeGeometry(0.22, 1.25, 6);
-      headOffset = 0.95;
-      headScale = [1, 1, 1];
-    } else if (crop === 'lettuce') {
-      headGeometry = new THREE.SphereGeometry(0.34, 8, 6);
-      headOffset = 0.34;
-      headScale = [1.12, 0.62, 1.12];
-    } else if (crop === 'beans') {
-      headGeometry = new THREE.SphereGeometry(0.3, 7, 6);
-      headOffset = 0.62;
-      headScale = [1, 0.82, 1];
-    } else {
-      headGeometry = new THREE.SphereGeometry(0.34, 8, 6);
-      headOffset = 0.78;
-      headScale = [1, 0.92, 1];
-    }
 
-    const stems = new THREE.InstancedMesh(stemGeometry, materials.stem, count);
-    // per-field clone so crop maturity can be shown as a colour change
-    const headMaterial = cropHeadMaterials[crop].clone();
-    const heads = new THREE.InstancedMesh(headGeometry, headMaterial, count);
-    stems.castShadow = true;
-    stems.receiveShadow = true;
-    heads.castShadow = true;
-    heads.receiveShadow = true;
-
-    const dummy = new THREE.Object3D();
-    let index = 0;
+    const plantBases = [];
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
         const x = zone.center.x - halfX + 1.7 + (col * (zone.size.x - 3.4)) / (cols - 1) + (rnd() - 0.5) * 0.3;
         const z = zone.center.z - halfZ + 1.9 + (row * (zone.size.z - 3.8)) / (rows - 1) + (rnd() - 0.5) * 0.3;
-        const scale = 0.82 + rnd() * 0.36;
-        dummy.position.set(x, bedTop + 0.31 * scale, z);
-        dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
-        dummy.scale.set(scale, scale, scale);
-        dummy.updateMatrix();
-        stems.setMatrixAt(index, dummy.matrix);
-
-        dummy.position.set(x, bedTop + headOffset * scale, z);
-        dummy.scale.set(headScale[0] * scale, headScale[1] * scale, headScale[2] * scale);
-        dummy.updateMatrix();
-        heads.setMatrixAt(index, dummy.matrix);
-        index += 1;
+        const baseScale = 0.82 + rnd() * 0.36;
+        const rotY = rnd() * Math.PI * 2;
+        plantBases.push({ x, z, baseScale, rotY });
       }
     }
-    stems.instanceMatrix.needsUpdate = true;
-    heads.instanceMatrix.needsUpdate = true;
-    group.add(stems);
-    group.add(heads);
+
+    const parts = cropPartDefs(crop).map((def) => {
+      const count = plantBases.length * def.offsets.length;
+      // per-field clone so crop maturity can be shown as a colour change
+      const material = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.8 });
+      const mesh = new THREE.InstancedMesh(def.geometry, material, count);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const instances = [];
+      plantBases.forEach((plant) => {
+        def.offsets.forEach((off) => {
+          const rot = off.rot || [0, 0, 0];
+          instances.push({
+            x: plant.x, z: plant.z, baseScale: plant.baseScale,
+            dx: off.dx || 0, dy: off.dy || 0, dz: off.dz || 0,
+            rotX: rot[0], rotY: plant.rotY + rot[1], rotZ: rot[2],
+            scaleXYZ: def.scaleXYZ,
+          });
+        });
+      });
+      group.add(mesh);
+      return {
+        key: def.key, mesh, material, baseColor: material.color.clone(),
+        tint: Boolean(def.tint), minGrowth: def.minGrowth || 0, instances,
+      };
+    });
 
     // pulsing highlight ring that follows the active telemetry source
     const ring = new THREE.Mesh(
@@ -399,9 +470,8 @@ export function createWorld({ canvas, labelsContainer }) {
     group.traverse((child) => {
       if (child.isMesh) child.userData.fieldId = zone.id;
     });
-    zoneVisuals[zone.id] = {
-      group, ring, bedTop, bedMaterial, headMaterial, baseHeadColor: headMaterial.color.clone(),
-    };
+    zoneVisuals[zone.id] = { group, ring, bedTop, bedMaterial, parts, growth: 1 };
+    applyFieldGrowth(zone.id, zone.id === 'A' ? 0 : 1); // Field A starts as bare, unplanted land
   });
 
   /* ---------------- water tank ---------------- */
@@ -1319,6 +1389,41 @@ export function createWorld({ canvas, labelsContainer }) {
   const weatherVisual = { rain: false, heat: false, hazeOpacity: 0 };
 
   /**
+   * Rescale one field's plant parts toward `growth` (0 = bare/unplanted land,
+   * 0.22 = just-planted seedling, 1 = full size). Parts with a `minGrowth`
+   * (fruit/ear/pods/head) stay hidden until the plant has grown past that
+   * fraction, then scale in — so a field never shows fruit on a seedling.
+   */
+  function applyFieldGrowth(fieldId, growth) {
+    const visual = zoneVisuals[fieldId];
+    if (!visual || !visual.parts || Math.abs((visual.growth ?? 1) - growth) < 0.01) return;
+    visual.growth = growth;
+    visual.parts.forEach((part) => {
+      part.instances.forEach((inst, i) => {
+        const posScale = inst.baseScale * growth;
+        let sizeScale = posScale;
+        if (part.minGrowth > 0) {
+          const gate = growth <= part.minGrowth ? 0
+            : THREE.MathUtils.clamp((growth - part.minGrowth) / (1 - part.minGrowth), 0.3, 1);
+          sizeScale = posScale * gate;
+        }
+        growthDummy.position.set(
+          inst.x + inst.dx * posScale,
+          visual.bedTop + inst.dy * posScale,
+          inst.z + inst.dz * posScale,
+        );
+        growthDummy.rotation.set(inst.rotX, inst.rotY, inst.rotZ);
+        growthDummy.scale.set(
+          inst.scaleXYZ[0] * sizeScale, inst.scaleXYZ[1] * sizeScale, inst.scaleXYZ[2] * sizeScale,
+        );
+        growthDummy.updateMatrix();
+        part.mesh.setMatrixAt(i, growthDummy.matrix);
+      });
+      part.mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  /**
    * Apply one intelligence snapshot to the 3D farm.
    * @param {{fields:Array, weather:object, decision:object}} snapshot
    */
@@ -1344,10 +1449,24 @@ export function createWorld({ canvas, labelsContainer }) {
         extra.floodTarget = field.soil > field.config.wet + 15 ? 0.35 : 0;
       }
 
-      // maturity: green -> ripe colour
+      // maturity: green -> ripe colour, on every fruit/head part of this field's plants
       ripeColorTmp.setHex(RIPE_COLOR[field.config.crop] || 0xd7301f);
       const ripeness = field.harvest.age === null ? 0 : (field.harvest.status === 'ready' ? 1 : Math.min(0.7, extra.readiness * 0.7));
-      visual.headMaterial.color.copy(visual.baseHeadColor).lerp(ripeColorTmp, ripeness);
+      visual.parts.forEach((part) => {
+        if (part.tint) part.material.color.copy(part.baseColor).lerp(ripeColorTmp, ripeness);
+      });
+
+      // plant size: bare/unplanted land shows no crop at all; once planted, a
+      // small seedling grows to full size by the fruiting stage as the season
+      // date advances.
+      let growth = 0;
+      if (field.config.plantingDate) {
+        let stageProgress = field.stage && Number.isFinite(field.stage.progress) ? field.stage.progress : null;
+        if (stageProgress === null && field.stage && Number.isFinite(field.stage.end)) stageProgress = field.stage.end;
+        if (stageProgress === null) stageProgress = 1;
+        growth = THREE.MathUtils.clamp(0.22 + stageProgress * 1.1, 0.22, 1);
+      }
+      applyFieldGrowth(field.id, growth);
 
       const weight = field.irrigating ? 1.4 : 0.18;
       dripMaterials[field.id].emissiveIntensity = weight;

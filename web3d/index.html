@@ -485,12 +485,21 @@
             <span>Season date (for crop age)</span>
             <input type="date" id="season-date-input" />
           </label>
+          <label class="field">
+            <span>New season</span>
+            <button type="button" id="replant-all-btn" class="btn btn-ghost btn-small">Replant all fields today</button>
+          </label>
         </div>
         <p class="farmai-note">
           The verified 30&nbsp;%/40&nbsp;% irrigation law (Charts tab, Digital Twin pump) always reflects the
           recorded/replayed dataset. This panel adds an <b>independent</b> autonomous intelligence layer —
           crop-specific analysis, weather risk and, in Supervised/Autonomous mode, safety overrides and
           per-field irrigation — shown separately so the two are never confused.
+        </p>
+        <p class="farmai-note">
+          <b>Replant all fields today</b> sets every field's planting date to the season date above (age 0,
+          Establishment/Emergence stage) so the 3D crop models start small and visibly grow as the season date
+          is advanced — useful to demonstrate the farm "from the start of planting".
         </p>
 
         <div class="card">

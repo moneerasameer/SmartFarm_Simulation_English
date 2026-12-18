@@ -138,7 +138,12 @@ function run(frames, { mode = 'supervised', scenario = 'none', setup = null } = 
   check('harvest: soil/temperature never mark a crop ready', soilIgnored.status !== 'ready', soilIgnored.label);
 
   const { snap, titles } = run([['A', frame(1, 35)]], {
-    setup: (intel) => intel.configureField('A', { indicator: { value: 85, source: 'manual', origin: ORIGIN.user } }),
+    // Field A starts as bare/unplanted land (see crops.js defaultFields); plant it
+    // first so harvest readiness can be evaluated from a real crop age.
+    setup: (intel) => intel.configureField('A', {
+      plantingDate: isoDate(addDays(SEASON, -70)),
+      indicator: { value: 85, source: 'manual', origin: ORIGIN.user },
+    }),
   });
   const fieldA = snap.fields.find((f) => f.id === 'A');
   check('harvest: field marked READY FOR HARVEST + notification',
