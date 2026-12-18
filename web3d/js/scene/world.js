@@ -303,51 +303,88 @@ export function createWorld({ canvas, labelsContainer }) {
   const growthDummy = new THREE.Object3D();
 
   /**
-   * Per-crop plant anatomy: a stem/stalk plus one or more distinct fruit/head
-   * parts, so each of the six crops is recognisable at a glance (not just a
-   * generic sphere on a stick). Each offset is one sub-instance of that part
-   * per plant (e.g. three tomatoes per plant); `rot` is a fixed local
-   * [x, y, z] tilt, `minGrowth` hides a fruiting part until the plant has
-   * grown past that fraction of its cycle (0 = always visible, grows with the
-   * stem), and `tint` marks parts that receive the ripeness colour change.
+   * One leaf-blade shape, reused (instanced) by every crop: a smoothed,
+   * flattened icosahedron so it reads as foliage rather than a faceted toy.
+   * `scaleXYZ` on each part stretches it into a broad or narrow blade.
+   */
+  const leafGeometry = new THREE.IcosahedronGeometry(0.1, 1);
+
+  /** A ring of `n` leaves spiralling up around the stem, pointing outward. */
+  function leafRing(n, baseHeight, heightStep, radius, droop) {
+    const offsets = [];
+    for (let i = 0; i < n; i += 1) {
+      const angle = (i / n) * Math.PI * 2 + (i % 2) * 0.35;
+      offsets.push({
+        dx: Math.cos(angle) * radius, dz: Math.sin(angle) * radius, dy: baseHeight + i * heightStep,
+        rot: [droop, angle, 0],
+      });
+    }
+    return offsets;
+  }
+
+  /**
+   * Per-crop plant anatomy: a stem/stalk, leaves, plus one or more distinct
+   * fruit/head parts, so each of the six crops is recognisable at a glance
+   * and reads as a real leafy plant (not a bare stick with balls on it).
+   * Each offset is one sub-instance of that part per plant (e.g. three
+   * tomatoes per plant); `rot` is a fixed local [x, y, z] tilt, `minGrowth`
+   * hides a fruiting part until the plant has grown past that fraction of
+   * its cycle (0 = always visible, grows with the stem), `tint` marks parts
+   * that receive the ripeness colour change, and `colorJitter` gives each
+   * instance a slightly different shade so a whole field doesn't look like
+   * identical copies of one plant.
    */
   function cropPartDefs(crop) {
     const stem = {
-      key: 'stem', geometry: new THREE.CylinderGeometry(0.06, 0.08, 0.58, 5), color: 0x3a6b2e,
+      key: 'stem', geometry: new THREE.CylinderGeometry(0.055, 0.075, 0.58, 7), color: 0x3a6b2e,
       offsets: [{ dy: 0.29 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
     };
     switch (crop) {
       case 'maize':
         return [
           {
-            key: 'stalk', geometry: new THREE.CylinderGeometry(0.06, 0.1, 1.35, 6), color: 0x3a6b2e,
+            key: 'stalk', geometry: new THREE.CylinderGeometry(0.055, 0.1, 1.35, 7), color: 0x3a6b2e,
             offsets: [{ dy: 0.675 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
           },
           {
-            key: 'tassel', geometry: new THREE.ConeGeometry(0.07, 0.3, 5), color: 0xb08d3e,
+            key: 'leaves', geometry: leafGeometry, color: 0x4a7c2e, colorJitter: 0.12,
+            offsets: leafRing(5, 0.3, 0.26, 0.11, 0.35),
+            scaleXYZ: [2.3, 0.12, 0.5], tint: false, minGrowth: 0,
+          },
+          {
+            key: 'tassel', geometry: new THREE.ConeGeometry(0.07, 0.3, 6), color: 0xb08d3e,
             offsets: [{ dy: 1.5 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.45,
           },
           {
-            key: 'ear', geometry: new THREE.ConeGeometry(0.16, 0.55, 6), color: 0x7e9c3e,
+            key: 'ear', geometry: new THREE.ConeGeometry(0.16, 0.55, 8), color: 0x7e9c3e,
             offsets: [{ dx: 0.15, dy: 0.95, dz: 0.03 }], scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
           },
         ];
       case 'lettuce':
         return [
           {
-            key: 'core', geometry: new THREE.SphereGeometry(0.3, 8, 6), color: 0x6fb548,
-            offsets: [{ dy: 0.22 }], scaleXYZ: [1.08, 0.56, 1.08], tint: true, minGrowth: 0,
+            key: 'core', geometry: new THREE.SphereGeometry(0.16, 10, 8), color: 0x6fb548,
+            offsets: [{ dy: 0.14 }], scaleXYZ: [1, 0.85, 1], tint: true, minGrowth: 0,
           },
           {
-            key: 'outer', geometry: new THREE.SphereGeometry(0.4, 8, 6), color: 0x79c257,
-            offsets: [{ dy: 0.13 }], scaleXYZ: [1.3, 0.34, 1.3], tint: true, minGrowth: 0,
+            key: 'leaves', geometry: leafGeometry, color: 0x79c257, colorJitter: 0.1,
+            offsets: [
+              ...leafRing(6, 0.1, 0.006, 0.14, -0.15),
+              ...leafRing(8, 0.08, 0.004, 0.24, -0.45),
+            ],
+            scaleXYZ: [1.5, 0.22, 1.1], tint: true, minGrowth: 0,
           },
         ];
       case 'beans':
         return [
           stem,
           {
-            key: 'pods', geometry: new THREE.CapsuleGeometry(0.045, 0.22, 2, 6), color: 0x2f7d44,
+            key: 'leaves', geometry: leafGeometry, color: 0x3f8a3f, colorJitter: 0.12,
+            offsets: leafRing(4, 0.22, 0.13, 0.1, -0.3),
+            scaleXYZ: [1.3, 0.2, 1.1], tint: false, minGrowth: 0,
+          },
+          {
+            key: 'pods', geometry: new THREE.CapsuleGeometry(0.045, 0.22, 3, 8), color: 0x2f7d44,
             offsets: [
               { dx: 0.1, dy: 0.5, dz: 0.05, rot: [1.2, 0.4, 0] },
               { dx: -0.08, dy: 0.4, dz: -0.06, rot: [1.3, -0.3, 0] },
@@ -359,19 +396,29 @@ export function createWorld({ canvas, labelsContainer }) {
         return [
           stem,
           {
-            key: 'fruit', geometry: new THREE.BoxGeometry(0.17, 0.22, 0.17), color: 0x3f8f3a,
+            key: 'leaves', geometry: leafGeometry, color: 0x2f6b2a, colorJitter: 0.12,
+            offsets: leafRing(5, 0.2, 0.1, 0.1, -0.3),
+            scaleXYZ: [1.3, 0.2, 1.1], tint: false, minGrowth: 0,
+          },
+          {
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.1, 9, 7), color: 0x3f8f3a,
             offsets: [
-              { dx: 0.11, dy: 0.5, dz: 0.05, rot: [0, 0.3, 0] },
-              { dx: -0.1, dy: 0.42, dz: -0.04, rot: [0, -0.25, 0] },
+              { dx: 0.11, dy: 0.48, dz: 0.05, rot: [0, 0.3, 0] },
+              { dx: -0.1, dy: 0.4, dz: -0.04, rot: [0, -0.25, 0] },
             ],
-            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
+            scaleXYZ: [0.9, 1.3, 0.9], tint: true, minGrowth: 0.4,
           },
         ];
       case 'cucumber':
         return [
           stem,
           {
-            key: 'fruit', geometry: new THREE.CapsuleGeometry(0.06, 0.4, 2, 6), color: 0x2f7d44,
+            key: 'leaves', geometry: leafGeometry, color: 0x3a7a3a, colorJitter: 0.1,
+            offsets: leafRing(5, 0.2, 0.11, 0.13, -0.25),
+            scaleXYZ: [1.5, 0.2, 1.3], tint: false, minGrowth: 0,
+          },
+          {
+            key: 'fruit', geometry: new THREE.CapsuleGeometry(0.06, 0.4, 3, 8), color: 0x2f7d44,
             offsets: [
               { dx: 0.13, dy: 0.42, dz: 0.04, rot: [1.5, 0.2, 0] },
               { dx: -0.1, dy: 0.32, dz: -0.05, rot: [1.4, -0.3, 0] },
@@ -383,7 +430,12 @@ export function createWorld({ canvas, labelsContainer }) {
         return [
           stem,
           {
-            key: 'fruit', geometry: new THREE.SphereGeometry(0.095, 7, 6), color: 0x3f8f3a,
+            key: 'leaves', geometry: leafGeometry, color: 0x2f6b2a, colorJitter: 0.12,
+            offsets: leafRing(5, 0.22, 0.11, 0.1, -0.3),
+            scaleXYZ: [1.3, 0.2, 1.1], tint: false, minGrowth: 0,
+          },
+          {
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.1, 9, 7), color: 0x3f8f3a, colorJitter: 0.06,
             offsets: [
               { dx: 0.09, dy: 0.62, dz: 0.05 },
               { dx: -0.08, dy: 0.56, dz: -0.06 },
@@ -432,14 +484,16 @@ export function createWorld({ canvas, labelsContainer }) {
       }
     }
 
+    const instanceColorTmp = new THREE.Color();
     const parts = cropPartDefs(crop).map((def) => {
       const count = plantBases.length * def.offsets.length;
       // per-field clone so crop maturity can be shown as a colour change
-      const material = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.8 });
+      const material = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.85 });
       const mesh = new THREE.InstancedMesh(def.geometry, material, count);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       const instances = [];
+      let i = 0;
       plantBases.forEach((plant) => {
         def.offsets.forEach((off) => {
           const rot = off.rot || [0, 0, 0];
@@ -449,8 +503,16 @@ export function createWorld({ canvas, labelsContainer }) {
             rotX: rot[0], rotY: plant.rotY + rot[1], rotZ: rot[2],
             scaleXYZ: def.scaleXYZ,
           });
+          // subtle per-plant shade variation so a field isn't identical copies
+          if (def.colorJitter) {
+            const shade = 1 + (rnd() - 0.5) * 2 * def.colorJitter;
+            instanceColorTmp.set(def.color).multiplyScalar(shade);
+            mesh.setColorAt(i, instanceColorTmp);
+          }
+          i += 1;
         });
       });
+      if (def.colorJitter) mesh.instanceColor.needsUpdate = true;
       group.add(mesh);
       return {
         key: def.key, mesh, material, baseColor: material.color.clone(),
