@@ -446,16 +446,31 @@ export function createWorld({ canvas, labelsContainer }) {
           },
           {
             key: 'leaves', geometry: leafGeometry, color: 0x4a7c2e, colorJitter: 0.12,
-            offsets: leafRing(5, 0.3, 0.26, 0.11, 0.35),
+            offsets: [...leafRing(5, 0.3, 0.26, 0.11, 0.35), ...leafRing(4, 0.95, 0.12, 0.09, 0.25)],
             scaleXYZ: [2.1, 1.4, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
-            key: 'tassel', geometry: new THREE.ConeGeometry(0.07, 0.3, 6), color: 0xb08d3e,
-            offsets: [{ dy: 1.5 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.45, skin: true,
+            // a small feathery plume instead of one bare spike
+            key: 'tassel', geometry: new THREE.ConeGeometry(0.04, 0.26, 5), color: 0xb08d3e,
+            offsets: [
+              { dy: 1.5 }, { dx: 0.03, dy: 1.46, rot: [0, 0, 0.25] }, { dx: -0.03, dy: 1.46, rot: [0, 0, -0.25] },
+              { dz: 0.03, dy: 1.44, rot: [0.25, 0, 0] },
+            ],
+            scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.45, skin: true,
           },
           {
-            key: 'ear', geometry: new THREE.ConeGeometry(0.16, 0.55, 8), color: 0x7e9c3e,
-            offsets: [{ dx: 0.15, dy: 0.95, dz: 0.03 }], scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4, skin: true,
+            // a cob shape (capsule, not a sharp cone) peeking out of green husk leaves
+            key: 'ear', geometry: new THREE.CapsuleGeometry(0.1, 0.32, 3, 8), color: 0x7e9c3e,
+            offsets: [{ dx: 0.15, dy: 0.95, dz: 0.03, rot: [1.5, 0, 0] }],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4, skin: true,
+          },
+          {
+            key: 'husk', geometry: leafGeometry, color: 0x5f8a3a,
+            offsets: [
+              { dx: 0.13, dy: 0.78, dz: 0.03, rot: [1.4, 0.3, 0] },
+              { dx: 0.17, dy: 0.78, dz: 0.06, rot: [1.4, -0.4, 0] },
+            ],
+            scaleXYZ: [1.1, 1.6, 1], tint: false, minGrowth: 0.3, leaf: true,
           },
         ];
       case 'lettuce':
@@ -559,12 +574,15 @@ export function createWorld({ canvas, labelsContainer }) {
             offsets: [{ dy: 0.7 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
           },
           {
-            key: 'leaves', geometry: leafGeometry, color: 0x8a9b6e, colorJitter: 0.1,
+            // three overlapping rings (wide base, narrower crown) for a full,
+            // bushy canopy instead of a few scattered cards.
+            key: 'leaves', geometry: leafGeometry, color: 0x8a9b6e, colorJitter: 0.14,
             offsets: [
-              ...leafRing(7, 0.85, 0.14, 0.28, -0.1),
-              ...leafRing(7, 1.1, 0.12, 0.2, -0.25),
+              ...leafRing(10, 0.78, 0.1, 0.32, -0.05),
+              ...leafRing(10, 0.98, 0.11, 0.26, -0.15),
+              ...leafRing(8, 1.18, 0.1, 0.17, -0.3),
             ],
-            scaleXYZ: [1.8, 1.8, 1], tint: false, minGrowth: 0, leaf: true,
+            scaleXYZ: [1.6, 1.6, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
             key: 'fruit', geometry: new THREE.SphereGeometry(0.08, 7, 6), color: 0x6b7a4a,
@@ -1532,7 +1550,7 @@ export function createWorld({ canvas, labelsContainer }) {
   };
   const RIPE_COLOR = {
     tomato: 0xd7301f, maize: 0xe3b93c, lettuce: 0x9bd05a, beans: 0x7cc243, pepper: 0xd7301f,
-    cucumber: 0x4fa35a, grape: 0x4a2060, olive: 0x332a22,
+    cucumber: 0x4fa35a, grape: 0xa8192f, olive: 0x332a22,
   };
   const fieldIntel = {};
   const dryBedColor = new THREE.Color(1.0, 0.93, 0.8);
