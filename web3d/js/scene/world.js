@@ -539,60 +539,57 @@ export function createWorld({ canvas, labelsContainer }) {
             scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4, skin: true,
           },
         ];
-      case 'grape':
-        // A trellis post, taller and bulkier than the maize stalk so it reads
-        // clearly even from a wide field-level view.
+      case 'sunflower':
+        // A single tall stalk topped with one unmistakable flower head: a
+        // bright yellow petal disc behind a darker seed-centre disc that
+        // tints brown as the head dries down and ripens.
         return [
           {
-            key: 'trunk', geometry: new THREE.CylinderGeometry(0.09, 0.14, 1.5, 7), color: 0x5a4632,
-            offsets: [{ dy: 0.75 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+            key: 'stalk', geometry: new THREE.CylinderGeometry(0.06, 0.1, 1.3, 7), color: 0x4a7c2e,
+            offsets: [{ dy: 0.65 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
           },
           {
-            key: 'leaves', geometry: leafGeometry, color: 0x4a7c3a, colorJitter: 0.1,
-            offsets: leafRing(8, 0.68, 0.11, 0.3, -0.15),
-            scaleXYZ: [2.4, 2.4, 1], tint: false, minGrowth: 0, leaf: true,
-          },
-          {
-            key: 'clusters', geometry: new THREE.SphereGeometry(0.1, 7, 6), color: 0x6b8f4a,
+            key: 'leaves', geometry: leafGeometry, color: 0x4f8a33, colorJitter: 0.1,
             offsets: [
-              { dx: 0, dy: 1.06, dz: 0.16 },
-              { dx: 0.08, dy: 0.96, dz: 0.19 },
-              { dx: -0.08, dy: 0.96, dz: 0.19 },
-              { dx: 0.04, dy: 0.84, dz: 0.22 },
-              { dx: -0.04, dy: 0.84, dz: 0.22 },
-              { dx: 0, dy: 0.72, dz: 0.25 },
+              { dx: 0.14, dy: 0.5, dz: 0.03, rot: [0.3, 0.6, 0] },
+              { dx: -0.13, dy: 0.65, dz: -0.02, rot: [0.3, -0.9, 0] },
+              { dx: 0.1, dy: 0.85, dz: 0.08, rot: [0.3, 1.8, 0] },
             ],
-            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.45, skin: true,
+            scaleXYZ: [2.4, 2.1, 1], tint: false, minGrowth: 0, leaf: true,
+          },
+          {
+            // the petal disc: a very flat wide cylinder tilted to face outward
+            key: 'petals', geometry: new THREE.CylinderGeometry(0.22, 0.22, 0.02, 12), color: 0xf3c012,
+            offsets: [{ dy: 1.28, dz: 0.02, rot: [1.15, 0, 0] }],
+            scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.35, skin: true,
+          },
+          {
+            // the seed centre, slightly in front: unripe yellow-green -> dry brown
+            key: 'head', geometry: new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12), color: 0xcdb23a,
+            offsets: [{ dy: 1.28, dz: 0.09, rot: [1.15, 0, 0] }],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35, skin: true,
           },
         ];
-      case 'olive':
-        // A proper small tree, taller and bulkier than the maize stalk so it
-        // reads clearly even from a wide field-level view.
+      case 'pumpkin':
+        // A low sprawling vine: broad ground-level leaves around one or two
+        // ribbed fruit that turn from green to deep orange as they ripen.
         return [
           {
-            key: 'trunk', geometry: new THREE.CylinderGeometry(0.11, 0.2, 1.4, 7), color: 0x7a6a52,
-            offsets: [{ dy: 0.7 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+            key: 'crown', geometry: new THREE.CylinderGeometry(0.05, 0.08, 0.22, 6), color: 0x3f6b2e,
+            offsets: [{ dy: 0.11 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
           },
           {
-            // three overlapping rings (wide base, narrower crown) for a full,
-            // bushy canopy instead of a few scattered cards.
-            key: 'leaves', geometry: leafGeometry, color: 0x8a9b6e, colorJitter: 0.14,
-            offsets: [
-              ...leafRing(10, 0.78, 0.1, 0.32, -0.05),
-              ...leafRing(10, 0.98, 0.11, 0.26, -0.15),
-              ...leafRing(8, 1.18, 0.1, 0.17, -0.3),
-            ],
-            scaleXYZ: [1.6, 1.6, 1], tint: false, minGrowth: 0, leaf: true,
+            key: 'leaves', geometry: leafGeometry, color: 0x3f7a35, colorJitter: 0.12,
+            offsets: leafRing(7, 0.14, 0.01, 0.26, 0.05),
+            scaleXYZ: [2.6, 2.2, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
-            key: 'fruit', geometry: new THREE.SphereGeometry(0.08, 7, 6), color: 0x6b7a4a,
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.13, 9, 7), color: 0x4a7c3a,
             offsets: [
-              { dx: 0.2, dy: 1.0, dz: 0.1 },
-              { dx: -0.17, dy: 0.9, dz: -0.14 },
-              { dx: 0.08, dy: 1.2, dz: 0.18 },
-              { dx: -0.11, dy: 0.7, dz: 0.15 },
+              { dx: 0.14, dy: 0.1, dz: 0.1 },
+              { dx: -0.13, dy: 0.09, dz: -0.08 },
             ],
-            scaleXYZ: [0.85, 1.15, 0.85], tint: true, minGrowth: 0.4, skin: true,
+            scaleXYZ: [1, 0.78, 1], tint: true, minGrowth: 0.4, skin: true,
           },
         ];
       default: // tomato
@@ -1550,7 +1547,7 @@ export function createWorld({ canvas, labelsContainer }) {
   };
   const RIPE_COLOR = {
     tomato: 0xd7301f, maize: 0xe3b93c, lettuce: 0x9bd05a, beans: 0x7cc243, pepper: 0xd7301f,
-    cucumber: 0x4fa35a, grape: 0xa8192f, olive: 0x332a22,
+    cucumber: 0x4fa35a, sunflower: 0x5c4320, pumpkin: 0xd97a1f,
   };
   const fieldIntel = {};
   const dryBedColor = new THREE.Color(1.0, 0.93, 0.8);

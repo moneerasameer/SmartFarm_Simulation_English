@@ -153,9 +153,9 @@ function run(frames, { mode = 'supervised', scenario = 'none', setup = null } = 
 
 /* ---------- 7. configurable crop thresholds ---------- */
 {
-  // Field C defaults to grape (dry 22 % / wet 35 %, see crops.js defaultFields).
+  // Field C defaults to sunflower (dry 28 % / wet 42 %, see crops.js defaultFields).
   const { snap } = run([['C', frame(1, 20)]], { mode: 'autonomous' });
-  check('grape (dry 22 %) irrigates at 20 % in autonomous mode', snap.decision.pump === 1 && snap.decision.valves.C,
+  check('sunflower (dry 28 %) irrigates at 20 % in autonomous mode', snap.decision.pump === 1 && snap.decision.valves.C,
     snap.decision.headline);
   const custom = run([['C', frame(1, 20)]], { mode: 'autonomous', setup: (intel) => intel.configureField('C', { dry: 15, wet: 28 }) });
   check('edited threshold (dry 15 %) changes the decision', custom.snap.decision.pump === 0, custom.snap.decision.headline);

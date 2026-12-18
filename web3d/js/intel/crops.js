@@ -152,45 +152,45 @@ export const CROPS = {
       image: null,
     },
   },
-  grape: {
-    name: 'Grape',
-    soil: { dry: 22, wet: 35 },
-    temp: { optimal: [15, 32], heatStress: 38, coldStress: -2 },
-    humidity: { optimal: [30, 65] },
-    growthDays: [150, 185],
+  sunflower: {
+    name: 'Sunflower',
+    soil: { dry: 28, wet: 42 },
+    temp: { optimal: [18, 32], heatStress: 38, coldStress: 5 },
+    humidity: { optimal: [30, 60] },
+    growthDays: [80, 100],
     stages: [
-      { name: 'Bud break', end: 0.12, kc: 0.3 },
-      { name: 'Flowering', end: 0.3, kc: 0.5, heatSensitive: true },
-      { name: 'Fruit set / berry growth', end: 0.55, kc: 0.7 },
-      { name: 'Véraison (colour change)', end: 0.8, kc: 0.55 },
-      { name: 'Harvest-ready', end: 1.0, kc: 0.45, final: true },
+      { name: 'Emergence', end: 0.1, kc: 0.4 },
+      { name: 'Vegetative growth', end: 0.45, kc: 0.75 },
+      { name: 'Flowering', end: 0.65, kc: 1.1, heatSensitive: true },
+      { name: 'Seed fill', end: 0.9, kc: 0.85 },
+      { name: 'Head dry-down / harvest-ready', end: 1.0, kc: 0.4, final: true },
     ],
     indicator: {
-      label: 'Share of clusters at full colour (véraison complete)',
+      label: 'Share of heads with brown back and dry bracts',
       unit: '%',
       threshold: 70,
-      help: 'Harvest when most clusters have fully changed colour and sugar (Brix) suits the variety.',
+      help: 'Harvest when the back of the flower head has turned brown/yellow and bracts are dry.',
       image: null,
     },
   },
-  olive: {
-    name: 'Olive',
-    soil: { dry: 18, wet: 32 },
-    temp: { optimal: [15, 30], heatStress: 40, coldStress: -3 },
-    humidity: { optimal: [30, 60] },
-    growthDays: [165, 200],
+  pumpkin: {
+    name: 'Pumpkin',
+    soil: { dry: 30, wet: 45 },
+    temp: { optimal: [18, 32], heatStress: 36, coldStress: 7 },
+    humidity: { optimal: [45, 75] },
+    growthDays: [90, 120],
     stages: [
-      { name: 'Flowering', end: 0.12, kc: 0.35, heatSensitive: true },
-      { name: 'Fruit set', end: 0.3, kc: 0.5 },
-      { name: 'Fruit growth (green)', end: 0.6, kc: 0.65 },
-      { name: 'Véraison (colour change)', end: 0.85, kc: 0.55 },
-      { name: 'Harvest-ready', end: 1.0, kc: 0.45, final: true },
+      { name: 'Emergence', end: 0.12, kc: 0.4 },
+      { name: 'Vine growth', end: 0.4, kc: 0.8 },
+      { name: 'Flowering', end: 0.6, kc: 1.0, heatSensitive: true },
+      { name: 'Fruit sizing', end: 0.9, kc: 1.0 },
+      { name: 'Rind hardening / harvest-ready', end: 1.0, kc: 0.65, final: true },
     ],
     indicator: {
-      label: 'Share of fruit at full colour (black-ripe)',
+      label: 'Share of fruit fully orange with a hardened rind',
       unit: '%',
-      threshold: 60,
-      help: 'Harvest when most fruit has turned from green to purple-black (oil olives), or the desired colour for table olives.',
+      threshold: 65,
+      help: 'Harvest when the rind has hardened and resists a thumbnail, and colour is fully orange.',
       image: null,
     },
   },
@@ -253,7 +253,7 @@ export function growthStage(profile, ageDays, growthDays, override = '') {
  * different growth stages for the demonstration.
  */
 export function defaultFields(zones, seasonDate) {
-  const offsets = { A: 72, B: 38, C: 110, D: 130 };
+  const offsets = { A: 72, B: 38, C: 55, D: 70 };
   // Field A starts as bare, unplanted land: the dashboard shows it as a
   // soil-suitability check ("is this soil ready for this crop?") instead of a
   // growth stage, and the 3D twin shows no crop there until it is planted.
