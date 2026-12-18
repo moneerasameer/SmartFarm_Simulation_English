@@ -692,7 +692,7 @@ export function createWorld({ canvas, labelsContainer }) {
     group.traverse((child) => {
       if (child.isMesh) child.userData.fieldId = zone.id;
     });
-    zoneVisuals[zone.id] = { group, ring, bedTop, bedMaterial, parts, growth: 1 };
+    zoneVisuals[zone.id] = { group, ring, bedTop, bedMaterial, parts, growth: null };
     applyFieldGrowth(zone.id, zone.id === 'A' ? 0 : 1); // Field A starts as bare, unplanted land
   });
 
@@ -1621,7 +1621,12 @@ export function createWorld({ canvas, labelsContainer }) {
    */
   function applyFieldGrowth(fieldId, growth) {
     const visual = zoneVisuals[fieldId];
-    if (!visual || !visual.parts || Math.abs((visual.growth ?? 1) - growth) < 0.01) return;
+    if (!visual || !visual.parts) return;
+    // visual.growth starts at null (not 0 or 1) so the very first call always
+    // runs even when the computed growth happens to equal the placeholder
+    // value a field was built with — otherwise that first real write is
+    // silently skipped and every instance is left at its raw identity matrix.
+    if (visual.growth !== null && Math.abs(visual.growth - growth) < 0.01) return;
     visual.growth = growth;
     visual.parts.forEach((part) => {
       part.instances.forEach((inst, i) => {
