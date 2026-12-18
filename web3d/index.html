@@ -64,6 +64,7 @@
         <h2>Data source &amp; playback</h2>
         <span class="chip" id="play-state">idle</span>
       </div>
+      <p class="hint">Choose where the readings come from, then play, pause or step through them like a video.</p>
 
       <label class="field">
         <span>Transport</span>
@@ -143,6 +144,7 @@
         <h2>Sensor measurements</h2>
         <span class="chip chip-cyan" id="measurement-tag">simulated</span>
       </div>
+      <p class="hint">The current frame's readings, plus how reliably it arrived over the simulated radio link.</p>
 
       <div class="gauge-grid">
         <div class="gauge">
@@ -165,21 +167,21 @@
       <div class="stat-grid">
         <div class="stat"><span>Packets received</span><b id="val-received">0</b></div>
         <div class="stat"><span>Packets lost</span><b id="val-lost">0</b></div>
-        <div class="stat"><span>PDR</span><b id="val-pdr">—</b></div>
-        <div class="stat"><span>PLR</span><b id="val-plr">—</b></div>
+        <div class="stat"><span title="Packet Delivery Ratio — % of sent packets that arrived">PDR (delivered)</span><b id="val-pdr">—</b></div>
+        <div class="stat"><span title="Packet Loss Ratio — % of sent packets that were lost">PLR (lost)</span><b id="val-plr">—</b></div>
       </div>
 
       <div class="signal-box">
         <div class="signal-head">
-          <span>LoRa signal</span>
+          <span title="A simulated LoRa (long-range radio) wireless link between the sensor node and the gateway">LoRa signal</span>
           <b id="val-signal">—</b>
         </div>
         <div class="signal-bars" id="signal-bars"><i></i><i></i><i></i><i></i></div>
         <div class="signal-meta">
-          <span>RSSI <b id="val-rssi">—</b></span>
-          <span>SNR <b id="val-snr">—</b></span>
-          <span>ToA <b id="val-toa">—</b></span>
-          <span>Latency <b id="val-latency">—</b></span>
+          <span title="Received Signal Strength Indicator — how strong the radio signal is (dBm, less negative is stronger)">RSSI <b id="val-rssi">—</b></span>
+          <span title="Signal-to-Noise Ratio — how clear the signal is above background noise (dB, higher is cleaner)">SNR <b id="val-snr">—</b></span>
+          <span title="Time on Air — how long the packet's radio transmission takes">ToA <b id="val-toa">—</b></span>
+          <span title="Total delay from transmission to the gateway receiving the packet">Latency <b id="val-latency">—</b></span>
         </div>
         <p class="micro-note">
           RSSI/SNR: MATLAB link-budget model, not measured. Delivery: recorded dataset.
@@ -192,6 +194,7 @@
         <h2>Smart irrigation</h2>
         <span class="chip" id="pump-state-chip">OFF</span>
       </div>
+      <p class="hint">The verified control rule: turn the pump on when soil gets too dry, off when it's wet enough.</p>
 
       <div class="pump-visual" id="pump-visual">
         <div class="pump-icon"><i class="impeller"></i></div>
@@ -228,7 +231,7 @@
 
     <div class="viewport-title">
       <h2>Digital twin — farm overview</h2>
-      <p>Drag to orbit · scroll to zoom · right-drag to pan</p>
+      <p>A live 3D model of the farm, driven by the same data as the panels around it · Drag to orbit · scroll to zoom · right-drag to pan</p>
     </div>
 
     <div class="stage-banner hidden" id="stage-banner">
@@ -298,14 +301,14 @@
   <!-- ---------- RIGHT PANEL ---------- -->
   <aside class="panel panel-right">
     <nav class="tabs" id="tabs">
-      <button class="tab" data-tab="guided">Guided</button>
-      <button class="tab active" data-tab="charts">Charts</button>
-      <button class="tab" data-tab="packets">Packets</button>
-      <button class="tab" data-tab="alerts">Alerts <em class="tab-badge" id="tab-alert-count">0</em></button>
-      <button class="tab" data-tab="farm-ai">Farm AI</button>
-      <button class="tab" data-tab="notifications">Notifications <em class="tab-badge" id="tab-notif-count">0</em></button>
-      <button class="tab" data-tab="results">Previous results</button>
-      <button class="tab" data-tab="system">System</button>
+      <button class="tab" data-tab="guided" title="A narrated, step-by-step walkthrough of how one sensor reading becomes an irrigation decision">Guided</button>
+      <button class="tab active" data-tab="charts" title="Live graphs: soil moisture, temperature, humidity, packet delivery and pump activity">Charts</button>
+      <button class="tab" data-tab="packets" title="A row-by-row log of every simulated radio packet: delivered or lost, with timing and signal quality">Packets</button>
+      <button class="tab" data-tab="alerts" title="Problems with the sensor/radio link itself: thresholds, lost packets, a stale connection">Alerts <em class="tab-badge" id="tab-alert-count">0</em></button>
+      <button class="tab" data-tab="farm-ai" title="Crop health, harvest readiness, weather risk and the automatic irrigation decision, per field">Farm AI</button>
+      <button class="tab" data-tab="notifications" title="Smart alerts from the Farm AI layer: crop health, harvest, weather">Notifications <em class="tab-badge" id="tab-notif-count">0</em></button>
+      <button class="tab" data-tab="results" title="Saved output figures and logs from the project's MATLAB, VHDL and SystemC parts">Previous results</button>
+      <button class="tab" data-tab="system" title="Automated self-checks, the data pipeline diagram, and links to the test suites">System</button>
     </nav>
 
     <div class="tab-panels">
@@ -412,6 +415,7 @@
       </section>
 
       <section class="tab-panel active" data-panel="charts">
+        <p class="hint">Each graph updates live and shows the last 60 readings as the data plays.</p>
         <div class="chart-card">
           <div class="chart-head"><h3>Soil moisture</h3><span class="chart-legend"><i class="ln ln-soil"></i>soil · <i class="ln ln-dry"></i>30 % · <i class="ln ln-wet"></i>40 %</span></div>
           <div class="chart-box"><canvas id="chart-soil"></canvas></div>
@@ -439,11 +443,12 @@
       </section>
 
       <section class="tab-panel" data-panel="packets">
+        <p class="hint">A log of every simulated radio packet — one row per reading, delivered or lost.</p>
         <div class="packet-summary" id="packet-summary">
           <div><span>Transmitted</span><b id="pkt-tx">0</b></div>
           <div><span>Delivered</span><b id="pkt-ok">0</b></div>
           <div><span>Lost</span><b id="pkt-lost">0</b></div>
-          <div><span>PDR</span><b id="pkt-pdr">—</b></div>
+          <div><span title="Packet Delivery Ratio — % of sent packets that arrived">PDR</span><b id="pkt-pdr">—</b></div>
         </div>
         <p class="micro-note">
           One row per telemetry frame. “Latency” is the modelled airtime + gateway forwarding
@@ -460,15 +465,15 @@
       </section>
 
       <section class="tab-panel" data-panel="alerts">
+        <p class="hint">
+          Alerts are derived from the replayed telemetry (thresholds, packet loss, invalid
+          frames, stale link). They are not hardware fault reports.
+        </p>
         <div class="alerts-head">
           <span class="mono small" id="alerts-summary">no alerts</span>
           <button class="btn btn-ghost btn-small" id="clear-alerts">Clear resolved</button>
         </div>
         <ul class="alert-list" id="alert-list"></ul>
-        <p class="micro-note">
-          Alerts are derived from the replayed telemetry (thresholds, packet loss, invalid
-          frames, stale link). They are not hardware fault reports.
-        </p>
       </section>
 
       <section class="tab-panel" data-panel="farm-ai">
@@ -551,20 +556,20 @@
       </section>
 
       <section class="tab-panel" data-panel="notifications">
+        <p class="hint">
+          Smart alerts from the Farm AI layer: crop health, harvest readiness, weather risk
+          and irrigation decisions. Separate from the “Alerts” tab, which reports low-level telemetry/link
+          issues from the replayed dataset.
+        </p>
         <div class="alerts-head">
           <span class="mono small" id="notif-summary">no notifications</span>
           <button class="btn btn-ghost btn-small" id="clear-notifications">Clear resolved</button>
         </div>
         <ul class="notif-list" id="notif-list"></ul>
-        <p class="micro-note">
-          Smart alerts from the autonomous intelligence layer: crop health, harvest readiness, weather risk
-          and irrigation decisions. Separate from the “Alerts” tab, which reports low-level telemetry/link
-          issues from the replayed dataset.
-        </p>
       </section>
 
       <section class="tab-panel" data-panel="results">
-        <p class="micro-note">
+        <p class="hint">
           Outputs generated by the existing MATLAB, VHDL and SystemC parts of this project.
           The 3D dashboard consumes them; it does not replace or regenerate them.
         </p>
@@ -586,6 +591,7 @@
       </section>
 
       <section class="tab-panel" data-panel="system">
+        <p class="hint">Automated self-checks that this page is wired correctly, how data moves through it, and links to the full test suites.</p>
         <div class="diag-head">
           <h3>Self-diagnostics</h3>
           <button class="btn btn-ghost btn-small" id="run-diag">Re-run</button>

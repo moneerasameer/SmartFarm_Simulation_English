@@ -303,11 +303,107 @@ export function createWorld({ canvas, labelsContainer }) {
   const growthDummy = new THREE.Object3D();
 
   /**
-   * One leaf-blade shape, reused (instanced) by every crop: a smoothed,
-   * flattened icosahedron so it reads as foliage rather than a faceted toy.
-   * `scaleXYZ` on each part stretches it into a broad or narrow blade.
+   * A small grayscale "produce skin" texture (soft mottling, no colour of its
+   * own) multiplied with each round part's tint colour, so fruit/pods/stems
+   * read as having real surface texture instead of flat plastic.
    */
-  const leafGeometry = new THREE.IcosahedronGeometry(0.1, 1);
+  function makeSkinTexture(seed) {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const rnd2 = mulberry32(seed);
+    ctx.fillStyle = '#d6d6d6';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 140; i += 1) {
+      const x = rnd2() * size;
+      const y = rnd2() * size;
+      const r = 1.5 + rnd2() * 5;
+      const tone = 165 + Math.floor(rnd2() * 75);
+      ctx.fillStyle = `rgba(${tone},${tone},${tone},${0.2 + rnd2() * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  /** A subtle vertical-fibre texture for stems/stalks. */
+  function makeStemTexture() {
+    const w = 24;
+    const h = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const rnd2 = mulberry32(909);
+    ctx.fillStyle = '#cbcbcb';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 1) {
+      const tone = 185 + Math.floor(rnd2() * 55);
+      ctx.fillStyle = `rgba(${tone},${tone},${tone},0.55)`;
+      ctx.fillRect(x, 0, 1, h);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(1, 3);
+    return texture;
+  }
+
+  /**
+   * A painted, alpha-cutout leaf card: a pointed-oval blade with a centre and
+   * side veins, transparent outside the leaf outline, so a flat instanced
+   * quad reads as an actual leaf silhouette rather than a blob or a card.
+   */
+  function makeLeafTexture() {
+    const w = 128;
+    const h = 96;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 2);
+    ctx.bezierCurveTo(w - 4, h * 0.3, w - 4, h * 0.8, w / 2, h - 2);
+    ctx.bezierCurveTo(4, h * 0.8, 4, h * 0.3, w / 2, 2);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.55, 'rgba(222,222,222,0.95)');
+    grad.addColorStop(1, 'rgba(190,190,190,0.95)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 4);
+    ctx.lineTo(w / 2, h - 4);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i += 1) {
+      const y = (h / 4) * i;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, y);
+      ctx.lineTo(w / 2 - 30, y - 12);
+      ctx.moveTo(w / 2, y);
+      ctx.lineTo(w / 2 + 30, y - 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  const skinTexture = makeSkinTexture(55);
+  const stemTexture = makeStemTexture();
+  const leafTexture = makeLeafTexture();
+  // Flat quad; a painted, alpha-cutout leaf silhouette (see makeLeafTexture)
+  // makes it read as a real leaf, not a floating card.
+  const leafGeometry = new THREE.PlaneGeometry(0.22, 0.13);
 
   /** A ring of `n` leaves spiralling up around the stem, pointing outward. */
   function leafRing(n, baseHeight, heightStep, radius, droop) {
@@ -330,41 +426,43 @@ export function createWorld({ canvas, labelsContainer }) {
    * tomatoes per plant); `rot` is a fixed local [x, y, z] tilt, `minGrowth`
    * hides a fruiting part until the plant has grown past that fraction of
    * its cycle (0 = always visible, grows with the stem), `tint` marks parts
-   * that receive the ripeness colour change, and `colorJitter` gives each
+   * that receive the ripeness colour change, `colorJitter` gives each
    * instance a slightly different shade so a whole field doesn't look like
-   * identical copies of one plant.
+   * identical copies of one plant, `leaf` applies the painted leaf-card
+   * texture (alpha-cutout, double-sided) and `skin` applies the mottled
+   * produce-skin texture to round fruit/stem shapes.
    */
   function cropPartDefs(crop) {
     const stem = {
       key: 'stem', geometry: new THREE.CylinderGeometry(0.055, 0.075, 0.58, 7), color: 0x3a6b2e,
-      offsets: [{ dy: 0.29 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
+      offsets: [{ dy: 0.29 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
     };
     switch (crop) {
       case 'maize':
         return [
           {
             key: 'stalk', geometry: new THREE.CylinderGeometry(0.055, 0.1, 1.35, 7), color: 0x3a6b2e,
-            offsets: [{ dy: 0.675 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
+            offsets: [{ dy: 0.675 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
           },
           {
             key: 'leaves', geometry: leafGeometry, color: 0x4a7c2e, colorJitter: 0.12,
             offsets: leafRing(5, 0.3, 0.26, 0.11, 0.35),
-            scaleXYZ: [2.3, 0.12, 0.5], tint: false, minGrowth: 0,
+            scaleXYZ: [2.1, 1.4, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
             key: 'tassel', geometry: new THREE.ConeGeometry(0.07, 0.3, 6), color: 0xb08d3e,
-            offsets: [{ dy: 1.5 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.45,
+            offsets: [{ dy: 1.5 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0.45, skin: true,
           },
           {
             key: 'ear', geometry: new THREE.ConeGeometry(0.16, 0.55, 8), color: 0x7e9c3e,
-            offsets: [{ dx: 0.15, dy: 0.95, dz: 0.03 }], scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
+            offsets: [{ dx: 0.15, dy: 0.95, dz: 0.03 }], scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4, skin: true,
           },
         ];
       case 'lettuce':
         return [
           {
             key: 'core', geometry: new THREE.SphereGeometry(0.16, 10, 8), color: 0x6fb548,
-            offsets: [{ dy: 0.14 }], scaleXYZ: [1, 0.85, 1], tint: true, minGrowth: 0,
+            offsets: [{ dy: 0.14 }], scaleXYZ: [1, 0.85, 1], tint: true, minGrowth: 0, skin: true,
           },
           {
             key: 'leaves', geometry: leafGeometry, color: 0x79c257, colorJitter: 0.1,
@@ -372,7 +470,7 @@ export function createWorld({ canvas, labelsContainer }) {
               ...leafRing(6, 0.1, 0.006, 0.14, -0.15),
               ...leafRing(8, 0.08, 0.004, 0.24, -0.45),
             ],
-            scaleXYZ: [1.5, 0.22, 1.1], tint: true, minGrowth: 0,
+            scaleXYZ: [1.3, 1.6, 1], tint: true, minGrowth: 0, leaf: true,
           },
         ];
       case 'beans':
@@ -381,7 +479,7 @@ export function createWorld({ canvas, labelsContainer }) {
           {
             key: 'leaves', geometry: leafGeometry, color: 0x3f8a3f, colorJitter: 0.12,
             offsets: leafRing(4, 0.22, 0.13, 0.1, -0.3),
-            scaleXYZ: [1.3, 0.2, 1.1], tint: false, minGrowth: 0,
+            scaleXYZ: [1.1, 1.2, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
             key: 'pods', geometry: new THREE.CapsuleGeometry(0.045, 0.22, 3, 8), color: 0x2f7d44,
@@ -389,7 +487,7 @@ export function createWorld({ canvas, labelsContainer }) {
               { dx: 0.1, dy: 0.5, dz: 0.05, rot: [1.2, 0.4, 0] },
               { dx: -0.08, dy: 0.4, dz: -0.06, rot: [1.3, -0.3, 0] },
             ],
-            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35,
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35, skin: true,
           },
         ];
       case 'pepper':
@@ -398,7 +496,7 @@ export function createWorld({ canvas, labelsContainer }) {
           {
             key: 'leaves', geometry: leafGeometry, color: 0x2f6b2a, colorJitter: 0.12,
             offsets: leafRing(5, 0.2, 0.1, 0.1, -0.3),
-            scaleXYZ: [1.3, 0.2, 1.1], tint: false, minGrowth: 0,
+            scaleXYZ: [1.1, 1.2, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
             key: 'fruit', geometry: new THREE.SphereGeometry(0.1, 9, 7), color: 0x3f8f3a,
@@ -406,7 +504,7 @@ export function createWorld({ canvas, labelsContainer }) {
               { dx: 0.11, dy: 0.48, dz: 0.05, rot: [0, 0.3, 0] },
               { dx: -0.1, dy: 0.4, dz: -0.04, rot: [0, -0.25, 0] },
             ],
-            scaleXYZ: [0.9, 1.3, 0.9], tint: true, minGrowth: 0.4,
+            scaleXYZ: [0.9, 1.3, 0.9], tint: true, minGrowth: 0.4, skin: true,
           },
         ];
       case 'cucumber':
@@ -415,7 +513,7 @@ export function createWorld({ canvas, labelsContainer }) {
           {
             key: 'leaves', geometry: leafGeometry, color: 0x3a7a3a, colorJitter: 0.1,
             offsets: leafRing(5, 0.2, 0.11, 0.13, -0.25),
-            scaleXYZ: [1.5, 0.2, 1.3], tint: false, minGrowth: 0,
+            scaleXYZ: [1.3, 1.3, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
             key: 'fruit', geometry: new THREE.CapsuleGeometry(0.06, 0.4, 3, 8), color: 0x2f7d44,
@@ -423,7 +521,7 @@ export function createWorld({ canvas, labelsContainer }) {
               { dx: 0.13, dy: 0.42, dz: 0.04, rot: [1.5, 0.2, 0] },
               { dx: -0.1, dy: 0.32, dz: -0.05, rot: [1.4, -0.3, 0] },
             ],
-            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4,
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4, skin: true,
           },
         ];
       default: // tomato
@@ -432,7 +530,7 @@ export function createWorld({ canvas, labelsContainer }) {
           {
             key: 'leaves', geometry: leafGeometry, color: 0x2f6b2a, colorJitter: 0.12,
             offsets: leafRing(5, 0.22, 0.11, 0.1, -0.3),
-            scaleXYZ: [1.3, 0.2, 1.1], tint: false, minGrowth: 0,
+            scaleXYZ: [1.1, 1.2, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
             key: 'fruit', geometry: new THREE.SphereGeometry(0.1, 9, 7), color: 0x3f8f3a, colorJitter: 0.06,
@@ -441,7 +539,7 @@ export function createWorld({ canvas, labelsContainer }) {
               { dx: -0.08, dy: 0.56, dz: -0.06 },
               { dx: 0.02, dy: 0.7, dz: 0.08 },
             ],
-            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35,
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35, skin: true,
           },
         ];
     }
@@ -489,9 +587,18 @@ export function createWorld({ canvas, labelsContainer }) {
       const count = plantBases.length * def.offsets.length;
       // per-field clone so crop maturity can be shown as a colour change
       const material = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.85 });
+      if (def.leaf) {
+        // alpha-test cutout (not `transparent`) so overlapping leaf cards still
+        // depth-sort and shadow correctly against each other and other meshes
+        material.map = leafTexture;
+        material.alphaTest = 0.5;
+        material.side = THREE.DoubleSide;
+      } else if (def.skin) {
+        material.map = def.key === 'stem' || def.key === 'stalk' ? stemTexture : skinTexture;
+      }
       const mesh = new THREE.InstancedMesh(def.geometry, material, count);
       mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = !def.leaf;
       const instances = [];
       let i = 0;
       plantBases.forEach((plant) => {
