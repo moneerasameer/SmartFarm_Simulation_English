@@ -25,6 +25,11 @@ import { PresentationView } from './ui/presentation-view.js';
 import { PresentationController } from './presentation/controller.js';
 import { SerialSource } from './data/serial.js';
 import { MqttSource } from './data/mqtt.js';
+import { ORIGIN, cropProfile } from './intel/crops.js';
+import { FarmIntelligence, NotificationCenter } from './intel/farm-intel.js';
+import { analyzeMaturityImage, imageFileToPixels } from './intel/vision.js';
+import { fetchForecast } from './intel/weather.js';
+import { FarmIntelView } from './ui/farm-intel-view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -74,6 +79,9 @@ let presentation = null;
 let presentationView = null;
 let serialSource = null;
 let mqttSource = null;
+let farmIntel = null;
+let notifications = null;
+let farmIntelView = null;
 
 /* ------------------------------------------------------------------ */
 /* Error handling                                                      */
@@ -213,6 +221,12 @@ async function init() {
   });
   diagnostics = new Diagnostics();
 
+  notifications = new NotificationCenter({
+    onChange: (center) => { if (farmIntelView) farmIntelView.renderNotifications(center); },
+    onNew: (item) => alertView.toast({ severity: item.severity, title: item.title, detail: item.detail }),
+  });
+  farmIntel = new FarmIntelligence({ zones: SITE.zones, seasonDate: new Date(), mode: 'supervised', notifications });
+
   controller = new IrrigationController({
     dryThreshold: CONTROL.dryThreshold,
     wetThreshold: CONTROL.wetThreshold,
@@ -259,6 +273,56 @@ async function init() {
   });
   presentationView.attach(presentation);
   presentationView.renderIdle();
+
+  farmIntelView = new FarmIntelView({
+    onFieldChange: (fieldId, changes) => {
+      farmIntel.configureField(fieldId, changes);
+      refreshFarmIntel();
+    },
+    onIndicatorImage: async (fieldId, file) => {
+      const field = farmIntel.field(fieldId);
+      if (!field) return;
+      const profile = cropProfile(field.crop);
+      const pixels = await imageFileToPixels(file);
+      const result = analyzeMaturityImage(pixels, profile.indicator.image || null);
+      if (!result.supported || result.value === null || result.value === undefined) {
+        throw new Error(result.note);
+      }
+      farmIntel.configureField(fieldId, {
+        indicator: { value: result.value, source: 'image', origin: ORIGIN.image, note: result.note },
+      });
+      refreshFarmIntel();
+    },
+    onSelectField: (fieldId) => {
+      farmIntelView.selectField(fieldId);
+      if (world) world.selectField(fieldId);
+    },
+    onModeChange: (mode) => {
+      farmIntel.engine.setMode(mode);
+      refreshFarmIntel();
+    },
+    onSeasonChange: (iso) => {
+      farmIntel.setSeasonDate(iso);
+      refreshFarmIntel();
+    },
+    onScenarioChange: (key) => {
+      farmIntel.setScenario(key);
+      refreshFarmIntel();
+    },
+    onFetchForecast: async (lat, lon) => {
+      const latitude = Number(lat);
+      const longitude = Number(lon);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        throw new Error('Enter a numeric latitude and longitude first.');
+      }
+      const forecast = await fetchForecast(latitude, longitude);
+      farmIntel.setApiForecast(forecast);
+      refreshFarmIntel();
+    },
+  });
+  farmIntelView.buildFields(farmIntel.fields);
+  farmIntelView.setSeasonDate(farmIntel.seasonDate);
+  farmIntelView.renderNotifications(notifications);
 
   bindUi();
   world.resize();
@@ -400,6 +464,7 @@ function resetState() {
   state.agreement = null;
   controller.reset();
   stats.reset();
+  if (farmIntel) farmIntel.reset();
   if (animator) animator.clear();
   if (packetView) packetView.reset();
   if (alerts) alerts.reset();
@@ -412,6 +477,27 @@ function resetState() {
   panels.setPlayState('idle');
   updatePlayButton();
   if (presentation) presentation.onReplayReset();
+}
+
+/* ------------------------------------------------------------------ */
+/* Farm intelligence (crop health / harvest / weather / decisions)    */
+/* ------------------------------------------------------------------ */
+function runFarmIntelStep({ notify = true } = {}) {
+  if (!farmIntel || !state.lastFrame) return null;
+  const snapshot = farmIntel.step({
+    frame: { ...state.lastFrame, received: Boolean(state.lastFrame.received && state.lastFrame.valid) },
+    zoneId: state.lastZoneId,
+    baseline: state.lastDecision || { pump: 0, code: 'idle', action: 'waiting for telemetry' },
+    measured: state.origin === 'measured',
+    notify,
+  });
+  if (farmIntelView) farmIntelView.render(snapshot);
+  if (world) world.setFarmIntel(snapshot);
+  return snapshot;
+}
+
+function refreshFarmIntel() {
+  runFarmIntelStep({ notify: false });
 }
 
 /* ------------------------------------------------------------------ */
@@ -479,6 +565,8 @@ function processFrame(row, options = {}) {
     sourceLabel: state.transportLabel,
     zoneId: zone.id,
   });
+
+  runFarmIntelStep({ notify: evaluateAlerts });
 
   if (updateCharts) {
     charts.update(state.history, { dry: controller.dry, wet: controller.wet }, Boolean(state.columns && state.columns.hasPump));
@@ -1011,6 +1099,13 @@ function bindComponentPicking() {
     const distance = Math.hypot(event.clientX - down.x, event.clientY - down.y);
     down = null;
     if (distance > 6) return;
+    const fieldId = world.pickField(event.clientX, event.clientY);
+    if (fieldId) {
+      world.selectField(fieldId);
+      if (farmIntelView) farmIntelView.selectField(fieldId);
+      openTab('farm-ai');
+      return;
+    }
     const id = world.pickComponent(event.clientX, event.clientY);
     if (id && presentation) presentation.showComponent(id);
   });
@@ -1107,6 +1202,8 @@ function runDiagnostics() {
     rendererInfo,
     runtimeErrors,
     source: state.datasetLabel || state.transportLabel,
+    farmIntel,
+    notifications,
   });
   panels.setDiagSummary(
     `diagnostics: ${diagnostics.summaryText}`,
@@ -1142,6 +1239,9 @@ window.SmartFarm = {
   get alerts() { return alerts; },
   get presentation() { return presentation; },
   get presentationView() { return presentationView; },
+  get farmIntel() { return farmIntel; },
+  get notifications() { return notifications; },
+  get farmIntelView() { return farmIntelView; },
   play,
   pause,
   seek,

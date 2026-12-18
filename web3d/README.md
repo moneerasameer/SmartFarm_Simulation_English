@@ -2,12 +2,14 @@
 
 A Three.js **digital twin** of a smart farm that replays the recorded dataset of this
 graduation project in real time: 3D farm, animated LoRa packets, live charts,
-automatic irrigation, alerts and in-page self-diagnostics.
+automatic irrigation, alerts, an autonomous crop-intelligence layer (crop
+health, harvest readiness, weather risk, a rule-based decision engine with a
+full explanation of every decision) and in-page self-diagnostics.
 
 ![Smart Farm 3D dashboard](assets/dashboard-overview.png)
 
 *Replay at frame 14/120: cyan packet in flight over LoRa TX, four field nodes,
-pump/valve state, threshold charts and 13/13 diagnostics.*
+pump/valve state, threshold charts and 17/17 diagnostics.*
 
 > **Honesty first.** No sensor, pump or radio is connected in the default mode.
 > Values come from `data/sensor_data.csv` (the recorded simulation dataset) and
@@ -64,6 +66,7 @@ Stop the server with `Ctrl+C`.
 | 7 | Integration with the existing project | “Previous results” tab, `results/lora_link_trace.csv`, pump-agreement check |
 | 8 | HTML/CSS/JS + Three.js + Chart.js + CSV import on macOS | this folder |
 | 9 | Run instructions, architecture, hardware guide | this file + `docs/ARCHITECTURE.md` |
+| 10 | Autonomous intelligence: crop health, harvest prediction, weather risk, a rule-based decision engine explaining every decision, smart alerts | **Farm AI** + **Notifications** tabs, `docs/AUTONOMOUS_INTELLIGENCE.md` |
 
 ### Playback controls
 
@@ -101,6 +104,7 @@ with the new configuration — no invented data is introduced.
 | `?frame=38&play=1&speed=2&tab=packets` | play into the first loss and open the packet table |
 | `?speed=8` | fast replay (one frame every 150 ms) |
 | `?tab=alerts` / `?tab=system` | open the alerts or diagnostics tab directly |
+| `?tab=farm-ai` / `?tab=notifications` | open the autonomous intelligence or smart-alerts tab directly |
 
 Example: <http://localhost:8080/web3d/?frame=38&play=1&speed=2&tab=packets>
 
@@ -269,11 +273,19 @@ web3d/
 │   │   ├── irrigation.js      control law (MATLAB/VHDL equivalent)
 │   │   ├── lora.js            airtime, link budget, link statistics
 │   │   └── alerts.js          alert engine
+│   ├── intel/                 autonomous crop-intelligence layer (pure logic, no DOM)
+│   │   ├── crops.js           crop knowledge base, growth stages, default fields
+│   │   ├── harvest.js         harvest readiness prediction (never from soil/temp alone)
+│   │   ├── health.js          crop health assessment (environment + stress)
+│   │   ├── weather.js         recorded vs. forecast vs. simulated weather risk
+│   │   ├── engine.js          decision engine (advisory/supervised/autonomous) + rule trace
+│   │   ├── vision.js          optional colour-heuristic image maturity estimate
+│   │   └── farm-intel.js      orchestrator: per-field state, decisions, notifications
 │   ├── presentation/
 │   │   ├── stages.js          10 stages + component dictionary (EN/AR)
 │   │   └── controller.js      event-driven guided stage state machine
 │   ├── scene/
-│   │   ├── world.js           procedural farm, DB, highlights, raycast picking
+│   │   ├── world.js           procedural farm, DB, highlights, raycast picking, field intel visuals
 │   │   ├── packets.js         animated packets, loss effects, stage events
 │   │   └── labels.js          HTML labels anchored to 3D positions
 │   └── ui/
@@ -282,14 +294,17 @@ web3d/
 │       ├── packet-view.js     packet table + stage chain
 │       ├── alert-view.js      alert list + toasts
 │       ├── presentation-view.js  guided panel, controls, Arabic notes, components
+│       ├── farm-intel-view.js    Farm AI tab (fields, weather, decision trace) + notifications
 │       └── diagnostics.js     in-page PASS/FAIL checks
 ├── vendor/                    three.js r160, OrbitControls, Chart.js 4, MQTT.js
 ├── docs/ARCHITECTURE.md       engineering documentation
+├── docs/AUTONOMOUS_INTELLIGENCE.md  crop intelligence layer: design, rules, limits
 ├── assets/                    dashboard and guided-presentation screenshots
 ├── tests/
 │   ├── verify_web3d.py        static verification (no browser needed)
 │   ├── logic-test.html        13 data/control/LoRa assertions in the browser
 │   ├── presentation-test.html 29 guided-stage / loss-branch / control assertions
+│   ├── intel-test.html        34 crop-intelligence assertions (health, harvest, weather, engine)
 │   └── run_browser_checks.sh  static + logic + presentation + dashboard checks
 └── run_web.sh                 local server helper
 ```
@@ -298,7 +313,7 @@ web3d/
 
 ## 6. Self-diagnostics (show this to the committee)
 
-Open **System → Self-diagnostics**. The page runs 13 checks and prints
+Open **System → Self-diagnostics**. The page runs 17 checks and prints
 `PASS/FAIL` plus a short detail, e.g.:
 
 ```
@@ -307,10 +322,12 @@ PASS  Control law matches recorded pump — 100.00 % agreement over 120 frame(s)
 PASS  LoRa link-budget trace joined — 120/120 frames have RSSI/SNR model data
 PASS  Five charts created — 5 Chart.js instance(s)
 PASS  3D scene is rendering — 78 draw call(s) · 41k triangles
+PASS  Farm Intelligence fields configured — 4 field(s): tomato, maize, lettuce, beans
+PASS  Decision engine rule trace produced — 6 rule(s) · mode supervised
 PASS  No runtime errors — 0 errors captured
 ```
 
-The result is also written to `<body data-diag="13/13">` which makes automated
+The result is also written to `<body data-diag="17/17">` which makes automated
 verification easy.
 
 ### Reproducible verification
@@ -327,8 +344,10 @@ then `web3d/tests/presentation-test.html` (stage order, loss branch, skipped
 stages, manual Next/Previous, pause/resume, restart, auto play, component
 explanations) and finally boots the dashboard to read its self-diagnostics,
 the guided-presentation state and the raycast component picking. The current
-state is **8/8 static, 13/13 logic, 29/29 presentation, 13/13 runtime,
-0 runtime errors, picking OK**.
+state is **8/8 static, 13/13 logic, 29/29 presentation, 17/17 runtime,
+0 runtime errors, picking OK**, plus a dedicated **34/34** logic suite for the
+autonomous intelligence layer (`tests/intel-test.html`, see
+[docs/AUTONOMOUS_INTELLIGENCE.md](docs/AUTONOMOUS_INTELLIGENCE.md)).
 
 ---
 
@@ -481,7 +500,7 @@ The parser accepts the same normalised keys as the CSV
    pump ON, the impeller + flowing pipes, then a wet frame turning it OFF.
 6. **Charts (1 min)** — soil with threshold lines, PDR/PLR, pump activity; note
    that the dashed line is the recorded pump and the bars are the controller.
-7. **Engineering evidence (1 min)** — System tab: 13/13 diagnostics, control-law
+7. **Engineering evidence (1 min)** — System tab: 17/17 diagnostics, control-law
    agreement, MATLAB/VHDL/SystemC transcripts in “Previous results”.
 8. **Hardware path (1 min)** — switch to Web Serial, connect the ESP32 (if
    available), show the MEASURED badge, then switch back to CSV.

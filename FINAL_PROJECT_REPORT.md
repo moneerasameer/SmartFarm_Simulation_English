@@ -1,4 +1,4 @@
-# Smart Farm Monitoring and Automated Irrigation System Using IoT, LoRa, MATLAB, Python, VHDL, and SystemC
+٣# Smart Farm Monitoring and Automated Irrigation System Using IoT, LoRa, MATLAB, Python, VHDL, and SystemC
 
 **Graduation Project — Final Technical Report**
 
@@ -1273,8 +1273,8 @@ Standards, datasheets and tool documentation consulted in this work:
 
 Project documents (internal, versioned in the same repository):
 
-12. *Project Scope* — `PROJECT_SCOPE.md`.
-13. *Project Audit* — `PROJECT_AUDIT.md` (inspection, defect register, change log).
+12. *Project Scope* — `README.md`, section "Project scope" (formerly `PROJECT_SCOPE.md`).
+13. *Project Audit* — `docs/archive/PROJECT_AUDIT.md` (first-stage inspection, defect register, change log; archived).
 14. *Data Analysis* — `DATA_ANALYSIS.md` (dataset integrity, statistics, delivery metrics).
 15. *MATLAB Results* — `MATLAB_RESULTS.md` (objectives, algorithms, results, defect log).
 16. *LoRa Simulation* — `LORA_SIMULATION.md` (link budget, airtime, failure scenarios, limitations).

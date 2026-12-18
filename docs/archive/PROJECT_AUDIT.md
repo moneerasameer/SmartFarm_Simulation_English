@@ -1,3 +1,8 @@
+> **Archived document.** This is the first-stage audit (2026-11-08). Most defects it lists were fixed afterwards
+> (see section 16 and the current reports: `VHDL_TEST_REPORT.md`, `SYSTEMC_TEST_REPORT.md`, `INTEGRATION_REPORT.md`,
+> `FINAL_QA_REPORT.md`). Its opening summary describes the project *before* those fixes; it is kept for its defect
+> register and change log only.
+
 # PROJECT AUDIT
 
 **Project:** Smart Farm Monitoring and Automated Irrigation System Using IoT, LoRa, MATLAB, Python, VHDL and SystemC

@@ -21,7 +21,7 @@ export class Diagnostics {
   run(context) {
     const {
       rows, columns, loraTrace, charts, world, packets,
-      rendererInfo, runtimeErrors, source,
+      rendererInfo, runtimeErrors, source, farmIntel, notifications,
     } = context;
 
     const results = [];
@@ -72,6 +72,19 @@ export class Diagnostics {
     const toaOk = TIME_ON_AIR.timeOnAirMs > 20 && TIME_ON_AIR.timeOnAirMs < 3000;
     add('LoRa airtime formula sane', toaOk,
       `${TIME_ON_AIR.timeOnAirMs.toFixed(2)} ms (${TIME_ON_AIR.packetSymbols} symbols, SF7/BW125)`);
+
+    add('Farm Intelligence fields configured', Boolean(farmIntel) && farmIntel.fields.length === 4,
+      farmIntel ? `${farmIntel.fields.length} field(s): ${farmIntel.fields.map((f) => f.crop).join(', ')}` : 'not initialised');
+
+    const snapshot = farmIntel && farmIntel.lastSnapshot;
+    add('Crop health & harvest evaluated per field', Boolean(snapshot) && snapshot.fields.every((f) => f.health && f.harvest),
+      snapshot ? `${snapshot.fields.length} field(s) evaluated for season ${snapshot.seasonDate}` : 'no snapshot yet');
+
+    add('Decision engine rule trace produced', Boolean(snapshot) && Array.isArray(snapshot.decision.rules) && snapshot.decision.rules.length >= 5,
+      snapshot ? `${snapshot.decision.rules.length} rule(s) · mode ${snapshot.mode}` : 'no decision yet');
+
+    add('Notification center wired', Boolean(notifications) && typeof notifications.raise === 'function',
+      notifications ? `${notifications.counts.total} active notification(s)` : 'not initialised');
 
     add('No runtime errors', runtimeErrors.length === 0,
       runtimeErrors.length === 0 ? '0 errors captured' : `${runtimeErrors.length} error(s): ${runtimeErrors[0]}`);

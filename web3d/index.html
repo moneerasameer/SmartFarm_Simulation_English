@@ -302,6 +302,8 @@
       <button class="tab active" data-tab="charts">Charts</button>
       <button class="tab" data-tab="packets">Packets</button>
       <button class="tab" data-tab="alerts">Alerts <em class="tab-badge" id="tab-alert-count">0</em></button>
+      <button class="tab" data-tab="farm-ai">Farm AI</button>
+      <button class="tab" data-tab="notifications">Notifications <em class="tab-badge" id="tab-notif-count">0</em></button>
       <button class="tab" data-tab="results">Previous results</button>
       <button class="tab" data-tab="system">System</button>
     </nav>
@@ -469,6 +471,89 @@
         </p>
       </section>
 
+      <section class="tab-panel" data-panel="farm-ai">
+        <div class="farmai-top">
+          <label class="field">
+            <span>Decision engine mode</span>
+            <select id="engine-mode-select">
+              <option value="advisory">Advisory (verified law drives the pump only)</option>
+              <option value="supervised" selected>Supervised (+ safety overrides)</option>
+              <option value="autonomous">Autonomous (independent per-field control)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Season date (for crop age)</span>
+            <input type="date" id="season-date-input" />
+          </label>
+        </div>
+        <p class="farmai-note">
+          The verified 30&nbsp;%/40&nbsp;% irrigation law (Charts tab, Digital Twin pump) always reflects the
+          recorded/replayed dataset. This panel adds an <b>independent</b> autonomous intelligence layer —
+          crop-specific analysis, weather risk and, in Supervised/Autonomous mode, safety overrides and
+          per-field irrigation — shown separately so the two are never confused.
+        </p>
+
+        <div class="card">
+          <div class="card-head"><h2>Decision — what &amp; why</h2><span class="chip" id="decision-mode-chip">supervised</span></div>
+          <p class="decision-explain" id="decision-headline">Waiting for telemetry…</p>
+          <ul class="decision-reasons" id="decision-reasons"></ul>
+          <details>
+            <summary class="micro-note">Rule trace (why this decision was made)</summary>
+            <table class="rule-trace">
+              <thead><tr><th>Rule</th><th>Condition</th><th>Fired</th><th>Detail</th></tr></thead>
+              <tbody id="rule-trace-body"></tbody>
+            </table>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Crop fields</h2><span class="chip" id="fields-summary-chip">—</span></div>
+          <p class="micro-note">Click a field card to highlight it in the 3D view; click a field bed in the 3D view to select it here.</p>
+          <div class="field-grid" id="field-cards"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Weather intelligence</h2><span class="chip" id="weather-chip">—</span></div>
+          <div class="weather-row" id="weather-stats"></div>
+          <div class="threshold-row" style="margin-top:8px;">
+            <label class="field"><span>Scenario (simulated forecast)</span>
+              <select id="weather-scenario-select">
+                <option value="none">No scenario</option>
+                <option value="heavyRain">Heavy rain expected</option>
+                <option value="heatWave">Heat wave</option>
+                <option value="drySpell">Hot, dry spell</option>
+                <option value="mild">Mild, favourable</option>
+              </select>
+            </label>
+          </div>
+          <div class="inline-row" style="margin-top:6px;">
+            <input type="text" id="weather-lat" placeholder="latitude" style="width:80px" />
+            <input type="text" id="weather-lon" placeholder="longitude" style="width:80px" />
+            <button class="btn btn-ghost btn-small" id="weather-fetch-btn">Fetch forecast (Open-Meteo)</button>
+            <span class="mono small" id="weather-fetch-status"></span>
+          </div>
+          <ul class="weather-risks" id="weather-risks"></ul>
+          <p class="micro-note">
+            Recorded values come from the replayed telemetry. Forecast values come from a live public weather
+            API call (when fetched) or a simulated scenario; both are tagged so they are never mistaken for
+            sensor measurements.
+          </p>
+        </div>
+      </section>
+
+      <section class="tab-panel" data-panel="notifications">
+        <div class="alerts-head">
+          <span class="mono small" id="notif-summary">no notifications</span>
+          <button class="btn btn-ghost btn-small" id="clear-notifications">Clear resolved</button>
+        </div>
+        <ul class="notif-list" id="notif-list"></ul>
+        <p class="micro-note">
+          Smart alerts from the autonomous intelligence layer: crop health, harvest readiness, weather risk
+          and irrigation decisions. Separate from the “Alerts” tab, which reports low-level telemetry/link
+          issues from the replayed dataset.
+        </p>
+      </section>
+
       <section class="tab-panel" data-panel="results">
         <p class="micro-note">
           Outputs generated by the existing MATLAB, VHDL and SystemC parts of this project.
@@ -518,7 +603,9 @@
         <div class="link-list">
           <a href="tests/logic-test.html" target="_blank" rel="noopener">Run browser logic tests (13 checks)</a>
           <a href="tests/presentation-test.html" target="_blank" rel="noopener">Run guided presentation tests (29 checks)</a>
+          <a href="tests/intel-test.html" target="_blank" rel="noopener">Run autonomous intelligence tests (34 checks)</a>
           <a href="docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture &amp; hardware guide</a>
+          <a href="docs/AUTONOMOUS_INTELLIGENCE.md" target="_blank" rel="noopener">Autonomous intelligence guide</a>
           <a href="README.md" target="_blank" rel="noopener">Run instructions (README)</a>
         </div>
       </section>

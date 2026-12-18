@@ -312,7 +312,9 @@ export function createWorld({ canvas, labelsContainer }) {
     const halfX = zone.size.x / 2;
     const halfZ = zone.size.z / 2;
 
-    addBox(group, [zone.size.x, 0.5, zone.size.z], [zone.center.x, 0.25, zone.center.z], materials.soil, {
+    // per-field clone so the intelligence layer can tint each bed by its soil moisture
+    const bedMaterial = materials.soil.clone();
+    addBox(group, [zone.size.x, 0.5, zone.size.z], [zone.center.x, 0.25, zone.center.z], bedMaterial, {
       castShadow: false, receiveShadow: true,
     });
 
@@ -352,7 +354,9 @@ export function createWorld({ canvas, labelsContainer }) {
     }
 
     const stems = new THREE.InstancedMesh(stemGeometry, materials.stem, count);
-    const heads = new THREE.InstancedMesh(headGeometry, cropHeadMaterials[crop], count);
+    // per-field clone so crop maturity can be shown as a colour change
+    const headMaterial = cropHeadMaterials[crop].clone();
+    const heads = new THREE.InstancedMesh(headGeometry, headMaterial, count);
     stems.castShadow = true;
     stems.receiveShadow = true;
     heads.castShadow = true;
@@ -392,7 +396,12 @@ export function createWorld({ canvas, labelsContainer }) {
     ring.position.set(zone.soilSensor.x, 0.6, zone.soilSensor.z);
     world.add(ring);
 
-    zoneVisuals[zone.id] = { group, ring, bedTop };
+    group.traverse((child) => {
+      if (child.isMesh) child.userData.fieldId = zone.id;
+    });
+    zoneVisuals[zone.id] = {
+      group, ring, bedTop, bedMaterial, headMaterial, baseHeadColor: headMaterial.color.clone(),
+    };
   });
 
   /* ---------------- water tank ---------------- */
@@ -517,12 +526,15 @@ export function createWorld({ canvas, labelsContainer }) {
     addBox(world, [0.42, 0.42, 0.34], [riser.x, 0.92, riser.toZ], new THREE.MeshStandardMaterial({ color: 0x2f7d55, roughness: 0.6, metalness: 0.4 }));
   });
 
+  // drip lines: one material per field so field irrigation can be shown
+  const dripMaterials = {};
   SITE.zones.forEach((zone) => {
+    dripMaterials[zone.id] = pipeMaterial.clone();
     [-2.9, 0, 2.9].forEach((offset) => {
       addTube(world, [
         [zone.center.x - zone.size.x / 2 + 1.2, 0.53, zone.center.z + offset],
         [zone.center.x + zone.size.x / 2 - 1.2, 0.53, zone.center.z + offset],
-      ], 0.055, pipeMaterial, 36);
+      ], 0.055, dripMaterials[zone.id], 36);
     });
   });
 
@@ -1222,6 +1234,190 @@ export function createWorld({ canvas, labelsContainer }) {
     drawScreen(screenInfo);
   }
 
+  /* ---------------- farm intelligence visuals (health, maturity, weather) ---------------- */
+  const STATUS_COLOR = {
+    healthy: 0x34d399, attention: 0xf59e0b, critical: 0xef4444, ready: 0xfacc15, unknown: 0x64748b,
+  };
+  const RIPE_COLOR = { tomato: 0xd7301f, maize: 0xe3b93c, lettuce: 0x9bd05a, beans: 0x7cc243, pepper: 0xd7301f, cucumber: 0x4fa35a };
+  const fieldIntel = {};
+  const dryBedColor = new THREE.Color(1.0, 0.93, 0.8);
+  const wetBedColor = new THREE.Color(0.42, 0.5, 0.62);
+  const ripeColorTmp = new THREE.Color();
+
+  SITE.zones.forEach((zone) => {
+    const overlay = new THREE.Mesh(
+      new THREE.PlaneGeometry(zone.size.x, zone.size.z),
+      new THREE.MeshBasicMaterial({ color: STATUS_COLOR.unknown, transparent: true, opacity: 0.0, depthWrite: false, toneMapped: false }),
+    );
+    overlay.rotation.x = -Math.PI / 2;
+    overlay.position.set(zone.center.x, 0.64, zone.center.z);
+    overlay.renderOrder = 3;
+    world.add(overlay);
+
+    const beaconMat = new THREE.MeshBasicMaterial({ color: STATUS_COLOR.unknown, toneMapped: false });
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), beaconMat);
+    beacon.position.set(zone.center.x, 4.1, zone.center.z);
+    world.add(beacon);
+
+    const outlineGeometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-zone.size.x / 2 - 0.35, 0, -zone.size.z / 2 - 0.35),
+      new THREE.Vector3(zone.size.x / 2 + 0.35, 0, -zone.size.z / 2 - 0.35),
+      new THREE.Vector3(zone.size.x / 2 + 0.35, 0, zone.size.z / 2 + 0.35),
+      new THREE.Vector3(-zone.size.x / 2 - 0.35, 0, zone.size.z / 2 + 0.35),
+    ]);
+    const outline = new THREE.LineLoop(outlineGeometry, new THREE.LineBasicMaterial({ color: 0x8beeff, toneMapped: false }));
+    outline.position.set(zone.center.x, 0.75, zone.center.z);
+    outline.visible = false;
+    world.add(outline);
+
+    const flood = new THREE.Mesh(
+      new THREE.PlaneGeometry(zone.size.x - 0.4, zone.size.z - 0.4),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+    );
+    flood.rotation.x = -Math.PI / 2;
+    flood.position.set(zone.center.x, 0.7, zone.center.z);
+    flood.renderOrder = 4;
+    world.add(flood);
+
+    labels.add({
+      id: `field-${zone.id}`,
+      position: new THREE.Vector3(zone.center.x, 5.2, zone.center.z),
+      className: 'field unknown',
+      title: `${zone.name} · ${zone.crop}`,
+      value: 'waiting for data',
+      maxDistance: 190,
+    });
+    fieldIntel[zone.id] = {
+      overlay, beacon, beaconMat, outline, flood, status: 'unknown', readiness: 0, irrigating: false,
+      floodTarget: 0, selected: false,
+    };
+  });
+
+  // rain (particles) and heat haze, shown only while a weather risk is active
+  const RAIN_COUNT = 700;
+  const rainGeometry = new THREE.BufferGeometry();
+  const rainPositions = new Float32Array(RAIN_COUNT * 3);
+  for (let i = 0; i < RAIN_COUNT; i += 1) {
+    rainPositions[i * 3] = (Math.random() - 0.5) * 100;
+    rainPositions[i * 3 + 1] = Math.random() * 40;
+    rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 60;
+  }
+  rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+  const rain = new THREE.Points(rainGeometry, new THREE.PointsMaterial({
+    color: 0x9fd8ff, size: 0.28, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false,
+  }));
+  rain.visible = false;
+  world.add(rain);
+  const haze = new THREE.Mesh(
+    new THREE.PlaneGeometry(112, 66),
+    new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+  );
+  haze.rotation.x = -Math.PI / 2;
+  haze.position.y = 9;
+  haze.renderOrder = 2;
+  world.add(haze);
+  const weatherVisual = { rain: false, heat: false, hazeOpacity: 0 };
+
+  /**
+   * Apply one intelligence snapshot to the 3D farm.
+   * @param {{fields:Array, weather:object, decision:object}} snapshot
+   */
+  function setFarmIntel(snapshot) {
+    snapshot.fields.forEach((field) => {
+      const visual = zoneVisuals[field.id];
+      const extra = fieldIntel[field.id];
+      if (!visual || !extra) return;
+      const status = field.health.status;
+      extra.status = status;
+      extra.readiness = field.harvest.status === 'ready' ? 1 : Math.min(1, (field.harvest.readiness || 0) / 100);
+      extra.irrigating = Boolean(field.irrigating);
+
+      extra.beaconMat.color.setHex(STATUS_COLOR[status] || STATUS_COLOR.unknown);
+      extra.overlay.material.color.setHex(STATUS_COLOR[status] || STATUS_COLOR.unknown);
+      extra.overlay.material.opacity = status === 'unknown' ? 0 : (status === 'healthy' ? 0.07 : 0.2);
+
+      // soil moisture: dry sand -> wet dark bed (relative to the crop's own range)
+      if (Number.isFinite(field.soil)) {
+        const span = Math.max(1, field.config.wet - field.config.dry);
+        const k = THREE.MathUtils.clamp((field.soil - (field.config.dry - span)) / (span * 3), 0, 1);
+        visual.bedMaterial.color.copy(dryBedColor).lerp(wetBedColor, k);
+        extra.floodTarget = field.soil > field.config.wet + 15 ? 0.35 : 0;
+      }
+
+      // maturity: green -> ripe colour
+      ripeColorTmp.setHex(RIPE_COLOR[field.config.crop] || 0xd7301f);
+      const ripeness = field.harvest.age === null ? 0 : (field.harvest.status === 'ready' ? 1 : Math.min(0.7, extra.readiness * 0.7));
+      visual.headMaterial.color.copy(visual.baseHeadColor).lerp(ripeColorTmp, ripeness);
+
+      const weight = field.irrigating ? 1.4 : 0.18;
+      dripMaterials[field.id].emissiveIntensity = weight;
+
+      const text = {
+        healthy: 'Healthy', attention: 'Needs attention', critical: 'CRITICAL', ready: 'READY FOR HARVEST', unknown: 'waiting for data',
+      }[status];
+      const soil = Number.isFinite(field.soil) ? ` · soil ${field.soil.toFixed(0)} %` : '';
+      labels.setTitle(`field-${field.id}`, `${field.name} · ${field.profile.name}`);
+      labels.setValue(`field-${field.id}`, `${text}${soil}${field.irrigating ? ' · 💧' : ''}`);
+      labels.setState(`field-${field.id}`, { className: `field ${status}${extra.selected ? ' selected' : ''}` });
+    });
+
+    const keys = new Set(snapshot.weather.risks.map((risk) => risk.key));
+    weatherVisual.rain = keys.has('heavy-rain');
+    weatherVisual.heat = keys.has('heat') || keys.has('heat-forecast');
+  }
+
+  function selectField(fieldId) {
+    Object.entries(fieldIntel).forEach(([id, extra]) => {
+      extra.selected = id === fieldId;
+      extra.outline.visible = extra.selected;
+      const item = labels.get(`field-${id}`);
+      if (item) item.el.classList.toggle('selected', extra.selected);
+    });
+  }
+
+  const fieldGroups = SITE.zones.map((zone) => zoneVisuals[zone.id].group);
+  function pickField(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointer.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(fieldGroups, true);
+    return hits.length && hits[0].object.userData.fieldId ? hits[0].object.userData.fieldId : null;
+  }
+
+  function updateFarmIntel(dt, elapsed) {
+    SITE.zones.forEach((zone, index) => {
+      const extra = fieldIntel[zone.id];
+      extra.beacon.rotation.y += dt * 1.6;
+      const bob = Math.sin(elapsed * 2 + index) * 0.18;
+      const ready = extra.status === 'ready';
+      const alarm = extra.status === 'critical';
+      extra.beacon.position.y = 4.1 + bob + (ready ? 0.5 : 0);
+      const pulse = 1 + (ready || alarm ? 0.22 * Math.sin(elapsed * (alarm ? 7 : 4)) : 0);
+      extra.beacon.scale.setScalar(pulse);
+      extra.beacon.visible = extra.status !== 'unknown';
+      if (ready) extra.overlay.material.opacity = 0.16 + 0.1 * Math.sin(elapsed * 3);
+      extra.flood.material.opacity += (extra.floodTarget - extra.flood.material.opacity) * Math.min(1, dt * 3);
+      if (extra.irrigating) dripMaterials[zone.id].emissiveIntensity = 1.0 + Math.sin(elapsed * 6 + index) * 0.4;
+    });
+    rain.visible = weatherVisual.rain;
+    if (rain.visible) {
+      const attr = rainGeometry.attributes.position;
+      for (let i = 0; i < RAIN_COUNT; i += 1) {
+        let y = attr.getY(i) - dt * 26;
+        if (y < 0.6) y = 40;
+        attr.setY(i, y);
+      }
+      attr.needsUpdate = true;
+    }
+    const hazeTarget = weatherVisual.heat ? 0.07 + 0.025 * Math.sin(elapsed * 2) : 0;
+    weatherVisual.hazeOpacity += (hazeTarget - weatherVisual.hazeOpacity) * Math.min(1, dt * 2);
+    haze.material.opacity = weatherVisual.hazeOpacity;
+  }
+
   function setView(name) {
     const preset = SITE.camera[name];
     if (!preset) return;
@@ -1299,6 +1495,7 @@ export function createWorld({ canvas, labelsContainer }) {
       highlightBeamMaterial.opacity = 0.08 + pulse * 0.08;
     }
 
+    updateFarmIntel(dt, elapsed);
     labels.update();
   }
 
@@ -1361,6 +1558,10 @@ export function createWorld({ canvas, labelsContainer }) {
     highlightLink,
     clearConnectionHighlight,
     pickComponent,
+    pickField,
+    selectField,
+    setFarmIntel,
+    fieldIntel,
     screenPositionOf,
     setView,
     update,

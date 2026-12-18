@@ -349,11 +349,13 @@ and the controller ignores them.
 
 ## 9. Diagnostics and verification
 
-`js/ui/diagnostics.js` runs 13 checks and renders PASS/FAIL:
+`js/ui/diagnostics.js` runs 17 checks and renders PASS/FAIL:
 
 dataset loaded · header schema · range validation · control-law agreement ·
 LoRa trace coverage · five charts · WebGL renderer · 3D scene rendering ·
 labels anchored · packet paths built · animator ready · airtime sanity ·
+Farm Intelligence fields configured · crop health & harvest evaluated ·
+decision engine rule trace produced · notification center wired ·
 no runtime errors.
 
 The result is mirrored to `document.body.dataset.diag` so automated tools can
@@ -362,8 +364,8 @@ read it without screenshots.
 `tests/verify_web3d.py` (Python, no browser) verifies:
 
 1. all HTML assets exist;
-2. the ES-module import graph resolves (20 modules);
-3. every element id used from JavaScript exists in the HTML (135 ids);
+2. the ES-module import graph resolves (28 modules);
+3. every element id used from JavaScript exists in the HTML (155 ids);
 4. the CSV parses and the law reproduces the recorded pump (100.00 %);
 5. the LoRa trace covers all 120 samples;
 6. vendor libraries exist and the airtime is plausible (46.34 ms).
@@ -377,10 +379,18 @@ latency, signal state, dataset agreement (120/120) and trace size. It prints
 `tests/presentation-test.html` runs 29 assertions on the guided mode (see
 section 6.2) without WebGL.
 
+`tests/intel-test.html` runs 34 assertions on the autonomous intelligence
+layer (crop health, harvest prediction, weather risk, the three decision-engine
+modes, the fail-safe watchdog preserved in every mode, and a full-dataset
+replay proving the engine reproduces the verified law exactly in supervised
+mode with no active rain scenario) — see
+[AUTONOMOUS_INTELLIGENCE.md](AUTONOMOUS_INTELLIGENCE.md).
+
 `tests/run_browser_checks.sh` orchestrates all four layers (static, browser
 logic, presentation, dashboard + presentation sync + raycast picking) on a
 temporary server; the current result is
-**8/8 + 13/13 + 29/29 + 13/13 with 0 runtime errors and picking OK**.
+**8/8 + 13/13 + 29/29 + 17/17 with 0 runtime errors and picking OK**, plus the
+separate **34/34** intel-test.html suite.
 
 ---
 

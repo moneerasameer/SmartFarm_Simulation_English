@@ -5,7 +5,8 @@
 #    1. static checks (files, imports, element ids, CSV law, LoRa trace)
 #    2. logic tests in a real browser   (tests/logic-test.html)
 #    3. guided presentation tests        (tests/presentation-test.html)
-#    4. dashboard boot, presentation sync and component picking
+#    4. autonomous intelligence tests    (tests/intel-test.html)
+#    5. dashboard boot, presentation sync and component picking
 #
 #  Requires Google Chrome (macOS path below) and Python 3. The server is
 #  started on PORT (default 8099) and stopped automatically.
@@ -29,7 +30,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "=============================================================="
-echo " 1/4  static verification"
+echo " 1/5  static verification"
 echo "=============================================================="
 "$PYTHON" "$SCRIPT_DIR/verify_web3d.py"
 STATIC_STATUS=$?
@@ -43,7 +44,7 @@ fi
 
 echo
 echo "=============================================================="
-echo " 2/4  browser logic tests"
+echo " 2/5  browser logic tests"
 echo "=============================================================="
 
 cd "$PROJECT"
@@ -67,7 +68,7 @@ esac
 
 echo
 echo "=============================================================="
-echo " 3/4  guided presentation tests"
+echo " 3/5  guided presentation tests"
 echo "=============================================================="
 PRES_HTML="$TMP_DIR/presentation.html"
 "$CHROME" --headless=new --no-sandbox --virtual-time-budget=9000 \
@@ -85,7 +86,25 @@ esac
 
 echo
 echo "=============================================================="
-echo " 4/4  dashboard boot + presentation sync"
+echo " 4/5  autonomous intelligence tests"
+echo "=============================================================="
+INTEL_HTML="$TMP_DIR/intel.html"
+"$CHROME" --headless=new --no-sandbox --virtual-time-budget=9000 \
+  --dump-dom "http://127.0.0.1:$PORT/web3d/tests/intel-test.html" > "$INTEL_HTML" 2>/dev/null
+INTEL_RESULT="$(grep -o 'data-result="[^"]*"' "$INTEL_HTML" | head -1)"
+if [ -z "$INTEL_RESULT" ]; then
+  echo "FAIL: intel page produced no result"
+  exit 1
+fi
+echo "$INTEL_RESULT" | sed 's/data-result="//; s/"$//'
+case "$INTEL_RESULT" in
+  *PASS*) INTEL_STATUS=0 ;;
+  *) INTEL_STATUS=1 ;;
+esac
+
+echo
+echo "=============================================================="
+echo " 5/5  dashboard boot + presentation sync"
 echo "=============================================================="
 DASH_HTML="$TMP_DIR/dashboard.html"
 "$CHROME" --headless=new --no-sandbox --virtual-time-budget=12000 \
@@ -102,7 +121,7 @@ echo "runtime errs: ${ERRORS:-missing}"
 echo "active pkts : ${PACKETS:-missing}"
 
 DASH_STATUS=1
-if [ "$DIAG" = "13/13" ] && [ "${ERRORS:-1}" = "0" ] && [ "${ROWS:-0}" = "120" ]; then
+if [ "$DIAG" = "17/17" ] && [ "${ERRORS:-1}" = "0" ] && [ "${ROWS:-0}" = "120" ]; then
   DASH_STATUS=0
   echo "dashboard   : PASS"
 else
@@ -146,8 +165,9 @@ fi
 echo
 echo "--------------------------------------------------------------"
 if [ "$STATIC_STATUS" -eq 0 ] && [ "$LOGIC_STATUS" -eq 0 ] \
-  && [ "$PRES_STATUS" -eq 0 ] && [ "$DASH_STATUS" -eq 0 ] && [ "$SYNC_STATUS" -eq 0 ]; then
-  echo "RESULT: PASS — static 8/8, logic 13/13, presentation 29/29, dashboard 13/13, picking OK"
+  && [ "$PRES_STATUS" -eq 0 ] && [ "$INTEL_STATUS" -eq 0 ] \
+  && [ "$DASH_STATUS" -eq 0 ] && [ "$SYNC_STATUS" -eq 0 ]; then
+  echo "RESULT: PASS — static 8/8, logic 13/13, presentation 29/29, intel 34/34, dashboard 17/17, picking OK"
   exit 0
 fi
 echo "RESULT: FAIL — see the sections above"

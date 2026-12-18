@@ -32,9 +32,31 @@ jobs:
         with:
           chrome-version: stable
 
-      - name: Logic + guided presentation + dashboard checks
+      - name: Logic + presentation + intelligence + dashboard checks
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           chmod +x web3d/tests/run_browser_checks.sh
           ./web3d/tests/run_browser_checks.sh
+
+  python-dashboard:
+    name: Python dashboard + Farm Intelligence Center
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r python_dashboard/requirements.txt
+
+      - name: Streamlit dashboard tests
+        run: python python_dashboard/tests/run_tests.py
+
+      - name: Farm Intelligence Center tests
+        run: python python_dashboard/tests/test_farm_intel.py

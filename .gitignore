@@ -52,3 +52,6 @@ _site/
 
 # Unrelated 304 MB installer kept locally (exceeds GitHub's 100 MB file limit)
 VSCode-darwin-x64.dmg
+
+# Farm Intelligence Center: uploaded external-farm data (private, per farm)
+external_farms/

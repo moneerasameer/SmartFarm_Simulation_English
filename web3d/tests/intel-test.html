@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Smart Farm 3D — intelligence tests</title>
+<style>
+  body { font: 13px/1.6 "SF Mono", Menlo, monospace; background: #0b1220; color: #dbe7f4; padding: 24px; }
+  h1 { font-size: 16px; color: #34d399; }
+  .pass { color: #6ef7c2; }
+  .fail { color: #ff8f8f; }
+  pre { background: #060d17; border: 1px solid #1d3149; padding: 14px; border-radius: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Smart Farm 3D — autonomous intelligence tests</h1>
+<p>Scenarios: dry soil, excessive moisture, heavy rainfall, high temperature, healthy crops, harvest readiness,
+plus the invariant that the supervised engine reproduces the verified law on the recorded dataset.</p>
+<pre id="out">running…</pre>
+
+<script type="module">
+import { SITE } from '../js/config.js';
+import { parseSensorCsv } from '../js/data/csv.js';
+import { IrrigationController } from '../js/logic/irrigation.js';
+import { CROPS, ORIGIN, cropProfile, addDays, isoDate } from '../js/intel/crops.js';
+import { predictHarvest } from '../js/intel/harvest.js';
+import { assessCropHealth } from '../js/intel/health.js';
+import { evaluateWeather, parseOpenMeteo, scenarioForecast } from '../js/intel/weather.js';
+import { FarmIntelligence } from '../js/intel/farm-intel.js';
+import { analyzeMaturityImage } from '../js/intel/vision.js';
+
+const results = [];
+const check = (name, passed, detail = '') => {
+  results.push({ name, passed, detail });
+  console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${detail ? ` -> ${detail}` : ''}`);
+};
+
+const SEASON = '2026-06-01';
+const frame = (sample, soil, temperature = 24, humidity = 55, extra = {}) => ({
+  sample, soil, temperature, humidity, received: true, valid: true, recordedPump: null, ...extra,
+});
+
+/** Run frames through a fresh farm (verified controller + engine). */
+function run(frames, { mode = 'supervised', scenario = 'none', setup = null } = {}) {
+  const intel = new FarmIntelligence({ zones: SITE.zones, seasonDate: SEASON, mode });
+  intel.setScenario(scenario);
+  if (setup) setup(intel);
+  const law = new IrrigationController({ dryThreshold: 30, wetThreshold: 40, mode: 'hold' });
+  let snap = null;
+  frames.forEach(([zoneId, row]) => {
+    const baseline = law.step(row);
+    snap = intel.step({ frame: row, zoneId, baseline, notify: true });
+  });
+  return { intel, snap, titles: [...intel.notifications.active.values()].map((n) => n.title) };
+}
+
+/* ---------- 1. dry soil ---------- */
+{
+  const { snap, titles } = run([['A', frame(1, 18)]]);
+  const field = snap.fields.find((f) => f.id === 'A');
+  check('dry soil: pump ON with explanation', snap.decision.pump === 1 && /verified law/i.test(snap.decision.headline),
+    snap.decision.headline);
+  check('dry soil: crop health critical (severe water stress)', field.health.status === 'critical',
+    `${field.health.label}: ${field.health.stresses.map((s) => s.text).join(' | ')}`);
+  check('dry soil: "Soil moisture is critically low" notification',
+    titles.some((t) => /critically low/.test(t)), titles.join(' | '));
+}
+
+/* ---------- 2. excessive moisture ---------- */
+{
+  const { snap, titles } = run([['A', frame(1, 20)], ['A', frame(2, 58)]]);
+  const field = snap.fields.find((f) => f.id === 'A');
+  check('excessive moisture: pump OFF', snap.decision.pump === 0, snap.decision.headline);
+  check('excessive moisture: field flagged (waterlogging risk)', field.health.status === 'critical'
+    && field.health.stresses.some((s) => s.key === 'waterlogging'), field.health.label);
+  check('excessive moisture: weather risk raised', titles.some((t) => /Excessive soil moisture|waterlogging/i.test(t)),
+    titles.join(' | '));
+}
+
+/* ---------- 3. heavy rainfall (simulated forecast) ---------- */
+{
+  // law would switch ON at 28 % (< 30), engine suspends because rain is coming and soil ≥ tomato dry? 28 < 30 so NOT wet enough
+  const dryCase = run([['A', frame(1, 26)]], { scenario: 'heavyRain' });
+  check('heavy rain + dry soil: irrigation still allowed', dryCase.snap.decision.pump === 1,
+    dryCase.snap.decision.headline);
+
+  // maize field B: dry threshold 25 %. Law says ON at 28 %; maize soil 28 ≥ 25 -> sufficiently wet -> suspend
+  const wetCase = run([['B', frame(1, 28)]], { scenario: 'heavyRain' });
+  const d = wetCase.snap.decision;
+  check('heavy rain + wet-enough soil: supervised engine suspends the verified law',
+    d.baselinePump === 1 && d.pump === 0 && d.overridden && d.code === 'rain-suspend', `${d.headline} · ${d.reason[0]}`);
+  check('heavy rain: notifications "expected" + "suspended due to wet soil"',
+    wetCase.titles.includes('Heavy rainfall is expected') && wetCase.titles.includes('Irrigation suspended due to wet soil'),
+    wetCase.titles.join(' | '));
+  const rainRisk = wetCase.snap.weather.risks.find((r) => r.key === 'heavy-rain');
+  check('forecast is labelled as SIMULATED FORECAST, not a measurement', rainRisk && rainRisk.source === ORIGIN.simForecast,
+    rainRisk && rainRisk.source);
+  check('rule trace explains the decision (R3 fired)', d.rules.find((r) => r.id === 'R3').fired, d.rules.map((r) => `${r.id}:${r.fired ? 'Y' : 'n'}`).join(' '));
+}
+
+/* ---------- 4. high temperature ---------- */
+{
+  const { snap, titles } = run([['A', frame(1, 33, 36, 40)]], { mode: 'autonomous' });
+  check('high temperature: heat-stress notification', titles.includes('High-temperature risk detected'), titles.join(' | '));
+  check('high temperature (autonomous): dry threshold raised 30 -> 35 %, irrigation starts at 33 %',
+    snap.decision.pump === 1 && snap.decision.rules.find((r) => r.id === 'R4').fired, snap.decision.reason.join(' '));
+  const supervised = run([['A', frame(1, 35, 36, 40)]], { mode: 'supervised' });
+  check('high temperature (supervised): only advice, no forced ON', supervised.snap.decision.pump === 0
+    && supervised.snap.decision.reason.some((r) => /consider irrigating earlier/.test(r)), supervised.snap.decision.reason.join(' '));
+}
+
+/* ---------- 5. healthy crops ---------- */
+{
+  const { snap, titles } = run([
+    ['A', frame(1, 35, 23, 60)], ['B', frame(2, 32, 23, 60)], ['C', frame(3, 40, 20, 60)], ['D', frame(4, 34, 23, 60)],
+  ]);
+  check('healthy crops: all four fields Healthy',
+    snap.fields.every((f) => f.health.status === 'healthy'), snap.fields.map((f) => `${f.id}:${f.health.status}`).join(' '));
+  check('healthy crops: "Crop growth conditions are optimal"', titles.includes('Crop growth conditions are optimal'), titles.join(' | '));
+}
+
+/* ---------- 6. harvest readiness ---------- */
+{
+  const tomato = cropProfile('tomato');
+  const base = { crop: 'tomato', growthDays: 65, dry: 30, wet: 40, stageOverride: '', indicator: null };
+  const calendarOnly = predictHarvest({ ...base, plantingDate: isoDate(addDays(SEASON, -80)) }, tomato, SEASON);
+  check('harvest: calendar alone is never "READY" (only "likely ready - inspect")',
+    calendarOnly.status === 'likely' && calendarOnly.confidence === 'low', `${calendarOnly.label} · ${calendarOnly.confidence}`);
+  const early = predictHarvest({ ...base, plantingDate: isoDate(addDays(SEASON, -40)) }, tomato, SEASON);
+  check('harvest: days remaining from growth duration', early.status === 'growing' && early.daysRemaining === 25,
+    `${early.label} · ${early.daysRemaining} d`);
+  const ripe = predictHarvest({ ...base, plantingDate: isoDate(addDays(SEASON, -70)), indicator: { value: 82, source: 'manual' } }, tomato, SEASON);
+  check('harvest: maturity indicator ≥ criterion -> READY, high confidence',
+    ripe.status === 'ready' && ripe.confidence === 'high' && ripe.daysRemaining === 0, `${ripe.label} · ${ripe.confidence}`);
+  const unripe = predictHarvest({ ...base, plantingDate: isoDate(addDays(SEASON, -70)), indicator: { value: 30, source: 'manual' } }, tomato, SEASON);
+  check('harvest: indicator below criterion overrides the calendar', unripe.status !== 'ready' && unripe.confidence === 'medium',
+    `${unripe.label} · ${unripe.recommendation}`);
+  const soilIgnored = assessCropHealth(base, tomato, { soil: 35, temperature: 24, humidity: 60 }, calendarOnly);
+  check('harvest: soil/temperature never mark a crop ready', soilIgnored.status !== 'ready', soilIgnored.label);
+
+  const { snap, titles } = run([['A', frame(1, 35)]], {
+    setup: (intel) => intel.configureField('A', { indicator: { value: 85, source: 'manual', origin: ORIGIN.user } }),
+  });
+  const fieldA = snap.fields.find((f) => f.id === 'A');
+  check('harvest: field marked READY FOR HARVEST + notification',
+    fieldA.health.status === 'ready' && titles.some((t) => /Tomato crop is ready for harvesting/.test(t))
+    && snap.decision.rules.find((r) => r.id === 'R6').fired, titles.join(' | '));
+}
+
+/* ---------- 7. configurable crop thresholds ---------- */
+{
+  const { snap } = run([['C', frame(1, 33)]], { mode: 'autonomous' });
+  check('lettuce (dry 35 %) irrigates at 33 % in autonomous mode', snap.decision.pump === 1 && snap.decision.valves.C,
+    snap.decision.headline);
+  const custom = run([['C', frame(1, 33)]], { mode: 'autonomous', setup: (intel) => intel.configureField('C', { dry: 30, wet: 42 }) });
+  check('edited threshold (dry 30 %) changes the decision', custom.snap.decision.pump === 0, custom.snap.decision.headline);
+}
+
+/* ---------- 8. fail-safe is preserved ---------- */
+{
+  const intel = new FarmIntelligence({ zones: SITE.zones, seasonDate: SEASON, mode: 'autonomous' });
+  const law = new IrrigationController({ dryThreshold: 30, wetThreshold: 40, mode: 'failsafe', maxHoldSamples: 3 });
+  let last;
+  [frame(1, 20), frame(2, 20, 24, 55, { received: false }), frame(3, 20, 24, 55, { received: false }), frame(4, 20, 24, 55, { received: false })]
+    .forEach((row) => { last = intel.step({ frame: row, zoneId: 'A', baseline: law.step(row), notify: false }); });
+  check('fail-safe watchdog still forces the pump OFF in autonomous mode', last.decision.pump === 0 && last.decision.code === 'loss-failsafe',
+    last.decision.headline);
+}
+
+/* ---------- 9. recorded dataset: supervised engine == verified law ---------- */
+try {
+  const response = await fetch('../../data/sensor_data.csv', { cache: 'no-store' });
+  const parsed = parseSensorCsv(await response.text(), 'sensor_data.csv');
+  const intel = new FarmIntelligence({ zones: SITE.zones, seasonDate: SEASON, mode: 'supervised' });
+  const law = new IrrigationController({ dryThreshold: 30, wetThreshold: 40, mode: 'hold' });
+  let same = 0;
+  let matchesRecorded = 0;
+  parsed.rows.forEach((row, index) => {
+    const zone = SITE.zones[index % SITE.zones.length];
+    const baseline = law.step(row);
+    const snap = intel.step({ frame: row, zoneId: zone.id, baseline, notify: true });
+    if (snap.decision.pump === baseline.pump) same += 1;
+    if (row.recordedPump === (snap.decision.pump === 1)) matchesRecorded += 1;
+  });
+  check('dataset replay: supervised engine (no forecast) == verified law on every frame',
+    same === parsed.rows.length && matchesRecorded === parsed.rows.length,
+    `${same}/${parsed.rows.length} identical · ${matchesRecorded}/${parsed.rows.length} match recorded Pump`);
+  const auto = new FarmIntelligence({ zones: SITE.zones, seasonDate: SEASON, mode: 'autonomous' });
+  const law2 = new IrrigationController({ dryThreshold: 30, wetThreshold: 40, mode: 'hold' });
+  let differs = 0;
+  let explained = 0;
+  parsed.rows.forEach((row, index) => {
+    const snap = auto.step({ frame: row, zoneId: SITE.zones[index % 4].id, baseline: law2.step(row), notify: false });
+    if (snap.decision.pump !== (row.recordedPump ? 1 : 0)) differs += 1;
+    if (snap.decision.headline && snap.decision.reason.length && snap.decision.rules.length === (row.received ? 6 : 1)) explained += 1;
+  });
+  check('dataset replay: autonomous mode explains every decision (rule trace on all frames)',
+    explained === parsed.rows.length,
+    `${explained}/${parsed.rows.length} explained · ${differs} frame(s) differ from the recorded 30/40 pump (crop-specific thresholds)`);
+} catch (error) {
+  check('dataset replay', false, error.message);
+}
+
+/* ---------- 10. weather sources + forecast parsing ---------- */
+{
+  const parsed = parseOpenMeteo({ daily: { time: ['2026-06-01'], precipitation_sum: [42.5], precipitation_probability_max: [95], temperature_2m_max: [21], temperature_2m_min: [14], wind_speed_10m_max: [6] } });
+  check('Open-Meteo response parsed and labelled FORECAST (API)', parsed.rainMm === 42.5 && parsed.origin === ORIGIN.forecast, parsed.summary);
+  const recordedOnly = evaluateWeather({ temperature: 24, humidity: 55, origin: ORIGIN.simulated }, [], null);
+  check('no rainfall in the dataset -> recorded rain "not available", no invented rain',
+    recordedOnly.recorded.rain === null && !recordedOnly.rain.yes, JSON.stringify(recordedOnly.recorded));
+  check('scenario forecast labelled SIMULATED FORECAST', scenarioForecast('heatWave').origin === ORIGIN.simForecast);
+}
+
+/* ---------- 11. image-based maturity heuristic ---------- */
+{
+  const make = (rgb, w = 40, h = 40) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i += 1) {
+      const [r, g, b] = rgb(i, w * h);
+      data.set([r, g, b, 255], i * 4);
+    }
+    return { data, width: w, height: h };
+  };
+  const ripe = analyzeMaturityImage(make((i, n) => (i < n * 0.8 ? [200, 30, 30] : [40, 140, 50])), 'red');
+  const green = analyzeMaturityImage(make((i, n) => (i < n * 0.2 ? [200, 30, 30] : [40, 140, 50])), 'red');
+  check('image: mostly red tomatoes -> high ripeness', ripe.value > 70, `${ripe.value} % · ${ripe.cue}`);
+  check('image: mostly green tomatoes -> low ripeness', green.value < 30, `${green.value} % · ${green.cue}`);
+  check('image: unsupported crop is refused, not guessed', analyzeMaturityImage(make(() => [0, 0, 0]), null).supported === false);
+}
+
+check('crop knowledge base has crop-specific maturity criteria', Object.values(CROPS).every((c) => c.indicator && c.indicator.threshold > 0),
+  Object.keys(CROPS).join(', '));
+
+const passed = results.filter((r) => r.passed).length;
+const lines = results.map((r) => `${r.passed ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? ` — ${r.detail}` : ''}`);
+document.getElementById('out').textContent = `${lines.join('\n')}\n\n${passed}/${results.length} checks passed`;
+document.getElementById('out').className = passed === results.length ? 'pass' : 'fail';
+document.body.dataset.result = passed === results.length ? `PASS ${passed}/${results.length}` : `FAIL ${passed}/${results.length}`;
+</script>
+</body>
+</html>
