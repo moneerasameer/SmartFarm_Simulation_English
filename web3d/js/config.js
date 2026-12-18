@@ -122,7 +122,9 @@ export const SITE = {
 
   camera: {
     overview: { position: [74, 46, 105], target: [0, 4, 0] },
-    fields: { position: [-10, 14, 32], target: [-14, 1, 8] },
+    // Framed to cover all four fields evenly: A/B sit at z=14, C/D at z=-8,
+    // so the target is centred between both rows, not biased toward A/B.
+    fields: { position: [-22, 24, 40], target: [-16, 1, 3] },
     pump: { position: [-32, 8, 26], target: [-45, 3, 21] },
     gateway: { position: [16, 11, -8], target: [30, 8, -24] },
     station: { position: [22, 9, 22], target: [38, 3, 14] },

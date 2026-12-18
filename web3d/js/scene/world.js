@@ -525,52 +525,54 @@ export function createWorld({ canvas, labelsContainer }) {
           },
         ];
       case 'grape':
-        // A trellis post, not a low bush: as tall/visible as the maize stalk.
+        // A trellis post, taller and bulkier than the maize stalk so it reads
+        // clearly even from a wide field-level view.
         return [
           {
-            key: 'trunk', geometry: new THREE.CylinderGeometry(0.07, 0.11, 1.1, 7), color: 0x5a4632,
-            offsets: [{ dy: 0.55 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+            key: 'trunk', geometry: new THREE.CylinderGeometry(0.09, 0.14, 1.5, 7), color: 0x5a4632,
+            offsets: [{ dy: 0.75 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
           },
           {
             key: 'leaves', geometry: leafGeometry, color: 0x4a7c3a, colorJitter: 0.1,
-            offsets: leafRing(7, 0.5, 0.09, 0.22, -0.15),
-            scaleXYZ: [1.8, 1.8, 1], tint: false, minGrowth: 0, leaf: true,
+            offsets: leafRing(8, 0.68, 0.11, 0.3, -0.15),
+            scaleXYZ: [2.4, 2.4, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
-            key: 'clusters', geometry: new THREE.SphereGeometry(0.075, 7, 6), color: 0x6b8f4a,
+            key: 'clusters', geometry: new THREE.SphereGeometry(0.1, 7, 6), color: 0x6b8f4a,
             offsets: [
-              { dx: 0, dy: 0.78, dz: 0.12 },
-              { dx: 0.06, dy: 0.7, dz: 0.14 },
-              { dx: -0.06, dy: 0.7, dz: 0.14 },
-              { dx: 0.03, dy: 0.62, dz: 0.16 },
-              { dx: -0.03, dy: 0.62, dz: 0.16 },
-              { dx: 0, dy: 0.54, dz: 0.18 },
+              { dx: 0, dy: 1.06, dz: 0.16 },
+              { dx: 0.08, dy: 0.96, dz: 0.19 },
+              { dx: -0.08, dy: 0.96, dz: 0.19 },
+              { dx: 0.04, dy: 0.84, dz: 0.22 },
+              { dx: -0.04, dy: 0.84, dz: 0.22 },
+              { dx: 0, dy: 0.72, dz: 0.25 },
             ],
             scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.45, skin: true,
           },
         ];
       case 'olive':
-        // A proper small tree: as tall/visible as the maize stalk.
+        // A proper small tree, taller and bulkier than the maize stalk so it
+        // reads clearly even from a wide field-level view.
         return [
           {
-            key: 'trunk', geometry: new THREE.CylinderGeometry(0.08, 0.15, 1.0, 7), color: 0x7a6a52,
-            offsets: [{ dy: 0.5 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+            key: 'trunk', geometry: new THREE.CylinderGeometry(0.11, 0.2, 1.4, 7), color: 0x7a6a52,
+            offsets: [{ dy: 0.7 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
           },
           {
             key: 'leaves', geometry: leafGeometry, color: 0x8a9b6e, colorJitter: 0.1,
             offsets: [
-              ...leafRing(6, 0.6, 0.11, 0.2, -0.1),
-              ...leafRing(6, 0.78, 0.09, 0.15, -0.25),
+              ...leafRing(7, 0.85, 0.14, 0.28, -0.1),
+              ...leafRing(7, 1.1, 0.12, 0.2, -0.25),
             ],
-            scaleXYZ: [1.3, 1.3, 1], tint: false, minGrowth: 0, leaf: true,
+            scaleXYZ: [1.8, 1.8, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
-            key: 'fruit', geometry: new THREE.SphereGeometry(0.06, 7, 6), color: 0x6b7a4a,
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.08, 7, 6), color: 0x6b7a4a,
             offsets: [
-              { dx: 0.14, dy: 0.72, dz: 0.08 },
-              { dx: -0.12, dy: 0.64, dz: -0.1 },
-              { dx: 0.06, dy: 0.85, dz: 0.13 },
-              { dx: -0.08, dy: 0.5, dz: 0.11 },
+              { dx: 0.2, dy: 1.0, dz: 0.1 },
+              { dx: -0.17, dy: 0.9, dz: -0.14 },
+              { dx: 0.08, dy: 1.2, dz: 0.18 },
+              { dx: -0.11, dy: 0.7, dz: 0.15 },
             ],
             scaleXYZ: [0.85, 1.15, 0.85], tint: true, minGrowth: 0.4, skin: true,
           },
