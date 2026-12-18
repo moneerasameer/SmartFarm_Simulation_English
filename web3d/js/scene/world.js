@@ -524,6 +524,54 @@ export function createWorld({ canvas, labelsContainer }) {
             scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.4, skin: true,
           },
         ];
+      case 'grape':
+        return [
+          {
+            key: 'trunk', geometry: new THREE.CylinderGeometry(0.07, 0.11, 0.42, 7), color: 0x5a4632,
+            offsets: [{ dy: 0.21 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+          },
+          {
+            key: 'leaves', geometry: leafGeometry, color: 0x4a7c3a, colorJitter: 0.1,
+            offsets: leafRing(6, 0.22, 0.06, 0.15, -0.2),
+            scaleXYZ: [1.4, 1.4, 1], tint: false, minGrowth: 0, leaf: true,
+          },
+          {
+            key: 'clusters', geometry: new THREE.SphereGeometry(0.055, 7, 6), color: 0x6b8f4a,
+            offsets: [
+              { dx: 0, dy: 0.44, dz: 0.07 },
+              { dx: 0.045, dy: 0.39, dz: 0.08 },
+              { dx: -0.045, dy: 0.39, dz: 0.08 },
+              { dx: 0.02, dy: 0.33, dz: 0.09 },
+              { dx: -0.02, dy: 0.33, dz: 0.09 },
+              { dx: 0, dy: 0.27, dz: 0.1 },
+            ],
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.45, skin: true,
+          },
+        ];
+      case 'olive':
+        return [
+          {
+            key: 'trunk', geometry: new THREE.CylinderGeometry(0.08, 0.13, 0.46, 7), color: 0x7a6a52,
+            offsets: [{ dy: 0.23 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+          },
+          {
+            key: 'leaves', geometry: leafGeometry, color: 0x8a9b6e, colorJitter: 0.1,
+            offsets: [
+              ...leafRing(5, 0.32, 0.14, 0.13, -0.1),
+              ...leafRing(5, 0.44, 0.1, 0.09, -0.2),
+            ],
+            scaleXYZ: [0.9, 0.9, 1], tint: false, minGrowth: 0, leaf: true,
+          },
+          {
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.05, 7, 6), color: 0x6b7a4a,
+            offsets: [
+              { dx: 0.08, dy: 0.46, dz: 0.05 },
+              { dx: -0.07, dy: 0.4, dz: -0.06 },
+              { dx: 0.03, dy: 0.52, dz: 0.08 },
+            ],
+            scaleXYZ: [0.85, 1.15, 0.85], tint: true, minGrowth: 0.4, skin: true,
+          },
+        ];
       default: // tomato
         return [
           stem,
@@ -1477,7 +1525,10 @@ export function createWorld({ canvas, labelsContainer }) {
   const STATUS_COLOR = {
     healthy: 0x34d399, attention: 0xf59e0b, critical: 0xef4444, ready: 0xfacc15, unknown: 0x64748b,
   };
-  const RIPE_COLOR = { tomato: 0xd7301f, maize: 0xe3b93c, lettuce: 0x9bd05a, beans: 0x7cc243, pepper: 0xd7301f, cucumber: 0x4fa35a };
+  const RIPE_COLOR = {
+    tomato: 0xd7301f, maize: 0xe3b93c, lettuce: 0x9bd05a, beans: 0x7cc243, pepper: 0xd7301f,
+    cucumber: 0x4fa35a, grape: 0x4a2060, olive: 0x332a22,
+  };
   const fieldIntel = {};
   const dryBedColor = new THREE.Color(1.0, 0.93, 0.8);
   const wetBedColor = new THREE.Color(0.42, 0.5, 0.62);
