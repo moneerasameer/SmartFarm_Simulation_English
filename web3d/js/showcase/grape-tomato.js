@@ -340,7 +340,7 @@ export function createShowcase({ canvas, labelGrape, labelTomato }) {
   // leaves: dense, varied, scattered along the canopy band
   const grapeLeafMeshes = [];
   const leafRnd1 = mulberry32(71);
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < 130; i += 1) {
     const geo = new THREE.PlaneGeometry(0.42, 0.42);
     const mesh = new THREE.Mesh(geo, leafMaterial(grapeLeafTex));
     const cane = canes[Math.floor(leafRnd1() * canes.length)];
@@ -440,7 +440,7 @@ export function createShowcase({ canvas, labelGrape, labelTomato }) {
       x: Math.sin(b.angle) * b.len * b.dir, y: b.base.y + Math.cos(b.angle) * b.len,
     })),
   ];
-  for (let i = 0; i < 46; i += 1) {
+  for (let i = 0; i < 90; i += 1) {
     const p = stemPoints[Math.floor(leafRnd2() * stemPoints.length)];
     const geo = new THREE.PlaneGeometry(0.3, 0.42);
     const mesh = new THREE.Mesh(geo, leafMaterial(tomatoLeafTex));
