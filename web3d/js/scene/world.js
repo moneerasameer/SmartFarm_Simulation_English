@@ -398,20 +398,26 @@ export function createWorld({ canvas, labelsContainer }) {
     return new THREE.CanvasTexture(canvas);
   }
 
-  /** A 5-lobed palmate grape-leaf silhouette (greyscale mask: colour comes
-   * from the part's own material.color, same convention as makeLeafTexture). */
+  /** A 3-to-5-lobed palmate grape-leaf silhouette with a serrated (toothed)
+   * edge and a full vein network (greyscale mask: colour comes from the
+   * part's own material.color, same convention as makeLeafTexture). */
   function makeGrapeLeafTexture() {
-    const size = 128;
+    const size = 160;
     const canvas = document.createElement('canvas');
     canvas.width = size; canvas.height = size;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, size, size);
-    const cx = size / 2; const cy = size / 2 + 6;
-    const R0 = 28; const R1 = 21;
+    const cx = size / 2; const cy = size / 2 + 8;
+    const R0 = 34; const R1 = 25;
+    const teeth = 22;
     ctx.beginPath();
-    for (let i = 0; i <= 128; i += 1) {
-      const a = (i / 128) * Math.PI * 2 - Math.PI / 2;
-      const r = R0 + R1 * Math.cos(5 * a) * (0.55 + 0.45 * Math.cos(a * 0.5));
+    for (let i = 0; i <= 160; i += 1) {
+      const a = (i / 160) * Math.PI * 2 - Math.PI / 2;
+      // base 5-lobed palmate silhouette, plus a fine saw-tooth ripple on top
+      // of it so the margin reads as serrated rather than a smooth scallop
+      const lobe = R0 + R1 * Math.cos(5 * a) * (0.55 + 0.45 * Math.cos(a * 0.5));
+      const saw = 1 + 0.045 * Math.sin(a * teeth);
+      const r = lobe * saw;
       const x = cx + Math.cos(a) * r;
       const y = cy + Math.sin(a) * r * 0.92;
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -419,19 +425,35 @@ export function createWorld({ canvas, labelsContainer }) {
     ctx.closePath();
     const grad = ctx.createLinearGradient(cx, cy - R0 - R1, cx, cy + R0 + R1);
     grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-    grad.addColorStop(1, 'rgba(195,195,195,0.95)');
+    grad.addColorStop(1, 'rgba(190,190,190,0.95)');
     ctx.fillStyle = grad;
     ctx.fill();
     ctx.save();
     ctx.clip();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    // five primary veins, one per lobe, each with a few branching side veins
     for (let lobe = 0; lobe < 5; lobe += 1) {
       const a = (lobe / 5) * Math.PI * 2 - Math.PI / 2;
+      const tipX = cx + Math.cos(a) * (R0 + R1) * 0.92;
+      const tipY = cy + Math.sin(a) * (R0 + R1) * 0.84;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a) * (R0 + R1) * 0.9, cy + Math.sin(a) * (R0 + R1) * 0.82);
+      ctx.lineTo(tipX, tipY);
       ctx.stroke();
+      ctx.lineWidth = 0.7;
+      for (let s = 1; s <= 3; s += 1) {
+        const t = s / 4;
+        const bx = cx + (tipX - cx) * t;
+        const by = cy + (tipY - cy) * t;
+        const side = Math.PI / 5.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(a + side) * 11, by + Math.sin(a + side) * 11);
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(a - side) * 11, by + Math.sin(a - side) * 11);
+        ctx.stroke();
+      }
     }
     ctx.restore();
     return new THREE.CanvasTexture(canvas);
@@ -486,11 +508,134 @@ export function createWorld({ canvas, labelsContainer }) {
     return new THREE.CanvasTexture(canvas);
   }
 
+  /** A cracked, fissured bark texture for the grape vine's woody trunk
+   * (colour comes from the trunk material's own base colour, same
+   * grey-mask convention as the other procedural part textures). */
+  function makeBarkTexture() {
+    const w = 64; const h = 96;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const rnd2 = mulberry32(4201);
+    ctx.fillStyle = '#b9b2a6';
+    ctx.fillRect(0, 0, w, h);
+    // vertical fibre streaks
+    for (let x = 0; x < w; x += 1) {
+      const tone = 140 + Math.floor(rnd2() * 70);
+      ctx.fillStyle = `rgba(${tone},${tone - 6},${tone - 14},0.5)`;
+      ctx.fillRect(x, 0, 1, h);
+    }
+    // horizontal/diagonal cracks and fissures typical of old vine wood
+    ctx.strokeStyle = 'rgba(60,50,40,0.55)';
+    for (let i = 0; i < 16; i += 1) {
+      const y0 = rnd2() * h;
+      ctx.lineWidth = 0.8 + rnd2() * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(rnd2() * w, y0);
+      let x = rnd2() * w;
+      let y = y0;
+      for (let seg = 0; seg < 4; seg += 1) {
+        x += (rnd2() - 0.5) * 14;
+        y += h / 5 + (rnd2() - 0.5) * 8;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // small bark-plate highlights
+    for (let i = 0; i < 90; i += 1) {
+      const tone = 150 + Math.floor(rnd2() * 80);
+      ctx.fillStyle = `rgba(${tone},${tone - 4},${tone - 10},${0.15 + rnd2() * 0.2})`;
+      ctx.fillRect(rnd2() * w, rnd2() * h, 2 + rnd2() * 4, 1 + rnd2() * 3);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(1, 2);
+    return texture;
+  }
+
+  /** Vineyard bed topsoil: dry earth flecked with small pebbles and a few
+   * light tufts of grass, for Field C's bed only (every other field keeps
+   * the plain shared soil texture, unaffected). */
+  function makeVineyardSoilTexture() {
+    return canvasTexture(256, (ctx, size) => {
+      ctx.fillStyle = '#4b3524';
+      ctx.fillRect(0, 0, size, size);
+      const rnd2 = mulberry32(777);
+      for (let i = 0; i < 1400; i += 1) {
+        const shade = 40 + Math.floor(rnd2() * 60);
+        ctx.fillStyle = `rgba(${shade + 18},${shade},${Math.max(10, shade - 16)},${0.2 + rnd2() * 0.35})`;
+        ctx.fillRect(rnd2() * size, rnd2() * size, 1 + rnd2() * 3, 1 + rnd2() * 3);
+      }
+      // small rounded pebbles
+      for (let i = 0; i < 70; i += 1) {
+        const x = rnd2() * size; const y = rnd2() * size; const r = 1.5 + rnd2() * 2.6;
+        const tone = 120 + Math.floor(rnd2() * 70);
+        ctx.fillStyle = `rgba(${tone},${tone - 4},${tone - 10},0.85)`;
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, rnd2() * Math.PI, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(${tone + 35},${tone + 30},${tone + 22},0.4)`;
+        ctx.beginPath(); ctx.ellipse(x - r * 0.3, y - r * 0.3, r * 0.4, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      // sparse light grass tufts along the row edges
+      for (let i = 0; i < 46; i += 1) {
+        const x = rnd2() * size; const y = rnd2() * size;
+        ctx.strokeStyle = `rgba(${110 + rnd2() * 40},${150 + rnd2() * 40},${70 + rnd2() * 30},0.8)`;
+        ctx.lineWidth = 1;
+        for (let blade = 0; blade < 3; blade += 1) {
+          const lean = (rnd2() - 0.5) * 6;
+          ctx.beginPath();
+          ctx.moveTo(x + blade * 1.5, y);
+          ctx.lineTo(x + blade * 1.5 + lean, y - 5 - rnd2() * 4);
+          ctx.stroke();
+        }
+      }
+    }, 5, 3);
+  }
+
+  /** A shared, slightly gnarled trunk: a cylinder whose rings are bent and
+   * twisted so every grape vine reads as a real woody trunk, not a straight
+   * post (one geometry, reused per-instance — the per-plant rotation and
+   * scale already applied elsewhere keeps the field from looking repetitive). */
+  function buildTwistedTrunkGeometry() {
+    const geometry = new THREE.CylinderGeometry(0.075, 0.15, 1.3, 8, 7, false);
+    const pos = geometry.attributes.position;
+    const half = 0.65;
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
+      const t = (y + half) / (half * 2); // 0 at the base, 1 at the top
+      const bend = Math.sin(t * 2.4) * 0.09 + t * t * 0.1;
+      const twist = t * 0.55;
+      const cos = Math.cos(twist); const sin = Math.sin(twist);
+      const rx = x * cos - z * sin;
+      const rz = x * sin + z * cos;
+      pos.setXYZ(i, rx + bend, y, rz);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  /** A leaf card with a gentle permanent cup/fold instead of a flat plane,
+   * so grape foliage catches the sun unevenly like real leaves do. */
+  function buildCurvedLeafGeometry() {
+    const geometry = new THREE.PlaneGeometry(0.24, 0.15, 5, 4);
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i); const y = pos.getY(i);
+      pos.setZ(i, (1 - (x * x) / 0.02) * 0.018 + Math.sin(y * 9) * 0.006);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
   const skinTexture = makeSkinTexture(55);
   const stemTexture = makeStemTexture();
   const leafTexture = makeLeafTexture();
   const grapeLeafTexture = makeGrapeLeafTexture();
   const tomatoLeafTexture = makeTomatoLeafTexture();
+  const barkTexture = makeBarkTexture();
+  const vineyardSoilTexture = makeVineyardSoilTexture();
+  const grapeTrunkGeometry = buildTwistedTrunkGeometry();
+  const curvedLeafGeometry = buildCurvedLeafGeometry();
   // Flat quad; a painted, alpha-cutout leaf silhouette (see makeLeafTexture)
   // makes it read as a real leaf, not a floating card.
   const leafGeometry = new THREE.PlaneGeometry(0.22, 0.13);
@@ -528,6 +673,7 @@ export function createWorld({ canvas, labelsContainer }) {
   function grapeCluster(baseDy, baseDz) {
     const offs = [];
     const rows = 4;
+    const rnd2 = mulberry32(31337);
     for (let r = 0; r < rows; r += 1) {
       const rowRadius = 0.065 * (1 - r / rows) + 0.012;
       const count = Math.max(2, Math.round(5 * (1 - r / rows)) + 1);
@@ -537,6 +683,8 @@ export function createWorld({ canvas, labelsContainer }) {
           dx: Math.cos(a) * rowRadius,
           dy: baseDy - r * 0.055,
           dz: baseDz + Math.sin(a) * rowRadius,
+          // every berry its own size, so a cluster isn't a mould of identical balls
+          scale: 0.78 + rnd2() * 0.5,
         });
       }
     }
@@ -550,21 +698,29 @@ export function createWorld({ canvas, labelsContainer }) {
     };
     switch (crop) {
       case 'grape':
-        // A woody trunk/post, a dense palmate-leaf canopy, and a tapering
-        // cone-shaped cluster of individually placed berries with a glossy
-        // clearcoat skin — matching the grape realism showcase.
+        // A gnarled, twisted woody trunk, three layered rings of serrated
+        // palmate leaves (dense enough to cover the trellis with few gaps,
+        // a handful tinted yellow like real ageing leaves), and a tapering
+        // cone-shaped cluster of individually sized berries with a glossy,
+        // faintly frosted ("bloom") skin — matching the grape realism showcase.
         return [
           {
-            key: 'trunk', geometry: new THREE.CylinderGeometry(0.09, 0.14, 1.3, 7), color: 0x5a4632,
-            offsets: [{ dy: 0.65 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+            key: 'trunk', geometry: grapeTrunkGeometry, color: 0x5d4836,
+            offsets: [{ dy: 0.65 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true, barkTex: true,
           },
           {
-            key: 'leaves', geometry: leafGeometry, color: 0x4a7c3a, colorJitter: 0.12, leafTex: grapeLeafTexture,
-            offsets: leafRing(9, 0.62, 0.1, 0.3, -0.15),
+            key: 'leaves', geometry: curvedLeafGeometry, color: 0x4a7c3a, colorJitter: 0.14,
+            leafTex: grapeLeafTexture, yellowFrac: 0.1,
+            offsets: [
+              ...leafRing(10, 0.46, 0.085, 0.34, -0.05),
+              ...leafRing(9, 0.72, 0.085, 0.29, -0.2),
+              ...leafRing(7, 0.96, 0.08, 0.21, -0.35),
+            ],
             scaleXYZ: [2.3, 2.3, 1], tint: false, minGrowth: 0, leaf: true,
           },
           {
-            key: 'clusters', geometry: new THREE.IcosahedronGeometry(0.052, 1), color: 0x90b44b, glossy: true,
+            key: 'clusters', geometry: new THREE.IcosahedronGeometry(0.052, 1), color: 0x90b44b,
+            colorJitter: 0.1, glossy: true, frost: true,
             offsets: grapeCluster(0.78, 0.18),
             scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.45, skin: true,
           },
@@ -759,6 +915,7 @@ export function createWorld({ canvas, labelsContainer }) {
 
     // per-field clone so the intelligence layer can tint each bed by its soil moisture
     const bedMaterial = materials.soil.clone();
+    if (zone.crop === 'grape') bedMaterial.map = vineyardSoilTexture; // pebbly, lightly grassy vineyard row soil
     addBox(group, [zone.size.x, 0.5, zone.size.z], [zone.center.x, 0.25, zone.center.z], bedMaterial, {
       castShadow: false, receiveShadow: true,
     });
@@ -787,6 +944,25 @@ export function createWorld({ canvas, labelsContainer }) {
       }
     }
 
+    // grape trellis: a wooden post at each end of every row with two sagging
+    // steel wires strung between them, that the vines climb and hang from
+    if (crop === 'grape') {
+      const postMaterial = materials.wood;
+      const wireMaterial = materials.darkMetal;
+      const postX = [zone.center.x - halfX + 0.25, zone.center.x + halfX - 0.25];
+      for (let row = 0; row < rows; row += 1) {
+        const rowZ = zone.center.z - halfZ + 1.9 + (row * (zone.size.z - 3.8)) / (rows - 1);
+        postX.forEach((px) => {
+          addCylinder(group, 0.05, 0.065, 1.55, [px, 0.775, rowZ], postMaterial, { segments: 6 });
+        });
+        [0.95, 1.3].forEach((wireY) => {
+          addTube(group, [
+            [postX[0], wireY, rowZ], [(postX[0] + postX[1]) / 2, wireY - 0.025, rowZ], [postX[1], wireY, rowZ],
+          ], 0.012, wireMaterial, 8);
+        });
+      }
+    }
+
     const instanceColorTmp = new THREE.Color();
     const parts = cropPartDefs(crop).map((def) => {
       const count = plantBases.length * def.offsets.length;
@@ -797,12 +973,21 @@ export function createWorld({ canvas, labelsContainer }) {
       const material = new THREE.MeshStandardMaterial({
         color: def.color, roughness: def.glossy ? 0.32 : 0.85, metalness: def.glossy ? 0.05 : 0,
       });
+      if (def.frost) {
+        // a faint powdery "bloom" coating: slightly translucent and a touch
+        // paler than the raw skin colour underneath
+        material.transparent = true;
+        material.opacity = 0.93;
+        material.color.lerp(new THREE.Color(0xffffff), 0.08);
+      }
       if (def.leaf) {
         // alpha-test cutout (not `transparent`) so overlapping leaf cards still
         // depth-sort and shadow correctly against each other and other meshes
         material.map = def.leafTex || leafTexture;
         material.alphaTest = 0.5;
         material.side = THREE.DoubleSide;
+      } else if (def.barkTex) {
+        material.map = barkTexture;
       } else if (def.skin) {
         material.map = def.key === 'stem' || def.key === 'stalk' ? stemTexture : skinTexture;
       }
@@ -818,10 +1003,14 @@ export function createWorld({ canvas, labelsContainer }) {
             x: plant.x, z: plant.z, baseScale: plant.baseScale,
             dx: off.dx || 0, dy: off.dy || 0, dz: off.dz || 0,
             rotX: rot[0], rotY: plant.rotY + rot[1], rotZ: rot[2],
-            scaleXYZ: def.scaleXYZ,
+            scaleXYZ: def.scaleXYZ, extraScale: off.scale || 1,
           });
-          // subtle per-plant shade variation so a field isn't identical copies
-          if (def.colorJitter) {
+          // subtle per-plant shade variation so a field isn't identical copies;
+          // a small fraction of grape leaves instead turn an ageing yellow-brown
+          if (def.yellowFrac && rnd() < def.yellowFrac) {
+            instanceColorTmp.set(0xb59a3a).multiplyScalar(0.85 + rnd() * 0.3);
+            mesh.setColorAt(i, instanceColorTmp);
+          } else if (def.colorJitter) {
             const shade = 1 + (rnd() - 0.5) * 2 * def.colorJitter;
             instanceColorTmp.set(def.color).multiplyScalar(shade);
             mesh.setColorAt(i, instanceColorTmp);
@@ -829,11 +1018,12 @@ export function createWorld({ canvas, labelsContainer }) {
           i += 1;
         });
       });
-      if (def.colorJitter) mesh.instanceColor.needsUpdate = true;
+      if (def.colorJitter || def.yellowFrac) mesh.instanceColor.needsUpdate = true;
       group.add(mesh);
       return {
         key: def.key, mesh, material, baseColor: material.color.clone(),
         tint: Boolean(def.tint), minGrowth: def.minGrowth || 0, instances, glossy: Boolean(def.glossy),
+        fullCount: count,
       };
     });
 
@@ -849,7 +1039,10 @@ export function createWorld({ canvas, labelsContainer }) {
     group.traverse((child) => {
       if (child.isMesh) child.userData.fieldId = zone.id;
     });
-    zoneVisuals[zone.id] = { group, ring, bedTop, bedMaterial, parts, growth: null };
+    zoneVisuals[zone.id] = {
+      group, ring, bedTop, bedMaterial, parts, growth: null, crop,
+      center: { x: zone.center.x, z: zone.center.z },
+    };
     applyFieldGrowth(zone.id, zone.id === 'A' ? 0 : 1); // Field A starts as bare, unplanted land
   });
 
@@ -1826,8 +2019,9 @@ export function createWorld({ canvas, labelsContainer }) {
           inst.z + inst.dz * posScale,
         );
         growthDummy.rotation.set(inst.rotX, inst.rotY, inst.rotZ);
+        const extra = sizeScale * inst.extraScale;
         growthDummy.scale.set(
-          inst.scaleXYZ[0] * sizeScale, inst.scaleXYZ[1] * sizeScale, inst.scaleXYZ[2] * sizeScale,
+          inst.scaleXYZ[0] * extra, inst.scaleXYZ[1] * extra, inst.scaleXYZ[2] * extra,
         );
         growthDummy.updateMatrix();
         part.mesh.setMatrixAt(i, growthDummy.matrix);
@@ -1925,6 +2119,53 @@ export function createWorld({ canvas, labelsContainer }) {
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(fieldGroups, true);
     return hits.length && hits[0].object.userData.fieldId ? hits[0].object.userData.fieldId : null;
+  }
+
+  /**
+   * Grape-only, per-frame foliage work: a gentle wind sway on the leaf
+   * canopy, plus a simple distance-based level of detail that thins out the
+   * leaf/cluster instance count for a vineyard far from the camera, so the
+   * extra realism never costs the dashboard its frame rate.
+   */
+  const grapeLodDistance = new THREE.Vector3();
+  let grapeLodTimer = 0;
+  function updateGrapeFoliage(dt, elapsed) {
+    grapeLodTimer += dt;
+    const checkLod = grapeLodTimer > 0.4;
+    if (checkLod) grapeLodTimer = 0;
+    Object.keys(zoneVisuals).forEach((id) => {
+      const visual = zoneVisuals[id];
+      if (visual.crop !== 'grape' || !visual.growth) return;
+      const leavesPart = visual.parts.find((part) => part.key === 'leaves');
+      const clustersPart = visual.parts.find((part) => part.key === 'clusters');
+      if (!leavesPart) return;
+
+      if (checkLod) {
+        grapeLodDistance.set(visual.center.x, 1, visual.center.z);
+        const dist = camera.position.distanceTo(grapeLodDistance);
+        const frac = dist > 110 ? 0.3 : dist > 65 ? 0.6 : 1;
+        leavesPart.mesh.count = Math.max(8, Math.round(leavesPart.fullCount * frac));
+        if (clustersPart) clustersPart.mesh.count = Math.max(8, Math.round(clustersPart.fullCount * frac));
+      }
+
+      const visibleCount = leavesPart.mesh.count;
+      leavesPart.instances.forEach((inst, i) => {
+        if (i >= visibleCount) return;
+        const posScale = inst.baseScale * visual.growth;
+        const sway = Math.sin(elapsed * 1.6 + i * 0.37) * 0.07;
+        growthDummy.position.set(
+          inst.x + inst.dx * posScale,
+          visual.bedTop + inst.dy * posScale,
+          inst.z + inst.dz * posScale,
+        );
+        growthDummy.rotation.set(inst.rotX, inst.rotY + sway, inst.rotZ + sway * 0.4);
+        const scale = posScale * inst.extraScale;
+        growthDummy.scale.set(inst.scaleXYZ[0] * scale, inst.scaleXYZ[1] * scale, inst.scaleXYZ[2] * scale);
+        growthDummy.updateMatrix();
+        leavesPart.mesh.setMatrixAt(i, growthDummy.matrix);
+      });
+      leavesPart.mesh.instanceMatrix.needsUpdate = true;
+    });
   }
 
   function updateFarmIntel(dt, elapsed) {
@@ -2035,6 +2276,7 @@ export function createWorld({ canvas, labelsContainer }) {
     }
 
     updateFarmIntel(dt, elapsed);
+    updateGrapeFoliage(dt, elapsed);
     labels.update();
   }
 
