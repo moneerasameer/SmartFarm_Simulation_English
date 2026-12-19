@@ -23,8 +23,9 @@ export const HARVEST_STATUS = {
   overdue: 'Past expected window - inspect',
 };
 
-export function predictHarvest(field, profile, seasonDate) {
-  const age = field.plantingDate ? daysBetween(field.plantingDate, seasonDate) : null;
+export function predictHarvest(field, profile, seasonDate, ageOverride) {
+  const age = Number.isFinite(ageOverride) ? ageOverride
+    : (field.plantingDate ? daysBetween(field.plantingDate, seasonDate) : null);
   const growthDays = Number(field.growthDays) || profile.growthDays[0];
   const windowEnd = Math.max(growthDays, profile.growthDays[1]);
   const stage = growthStage(profile, age, growthDays, field.stageOverride);

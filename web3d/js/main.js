@@ -27,9 +27,11 @@ import { SerialSource } from './data/serial.js';
 import { MqttSource } from './data/mqtt.js';
 import { ORIGIN, cropProfile } from './intel/crops.js';
 import { FarmIntelligence, NotificationCenter } from './intel/farm-intel.js';
+import { GrowthSimulator } from './intel/growth-sim.js';
 import { analyzeMaturityImage, imageFileToPixels } from './intel/vision.js';
 import { fetchForecast } from './intel/weather.js';
 import { FarmIntelView } from './ui/farm-intel-view.js';
+import { LiveView } from './ui/live-view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -82,6 +84,9 @@ let mqttSource = null;
 let farmIntel = null;
 let notifications = null;
 let farmIntelView = null;
+let growthSim = null;
+let liveView = null;
+let liveViewAccum = 0;
 
 /* ------------------------------------------------------------------ */
 /* Error handling                                                      */
@@ -226,6 +231,7 @@ async function init() {
     onNew: (item) => alertView.toast({ severity: item.severity, title: item.title, detail: item.detail }),
   });
   farmIntel = new FarmIntelligence({ zones: SITE.zones, seasonDate: new Date(), mode: 'supervised', notifications });
+  growthSim = new GrowthSimulator(farmIntel, SITE.zones.map((zone) => zone.id));
 
   controller = new IrrigationController({
     dryThreshold: CONTROL.dryThreshold,
@@ -330,6 +336,30 @@ async function init() {
     },
   });
   farmIntelView.buildFields(farmIntel.fields);
+
+  liveView = new LiveView({
+    onSelectField: (fieldId) => { if (world) world.selectField(fieldId); },
+    onSetFieldMode: (fieldId, mode) => growthSim.setMode(fieldId, mode),
+    onSetManualStage: (fieldId, index) => growthSim.setManualStage(fieldId, index),
+    onSetManualControl: (fieldId, key, value) => growthSim.setManualControl(fieldId, key, value),
+    onHarvest: (fieldId) => growthSim.harvestNow(fieldId),
+    onPlant: (fieldId) => {
+      farmIntel.configureField(fieldId, { plantingDate: farmIntel.seasonDate, origin: ORIGIN.user });
+      refreshFarmIntel();
+    },
+    onSetFarmMode: (mode) => growthSim.setModeAll(mode),
+    onSetSpeed: (key) => growthSim.setSpeed(key),
+    onToggleView: () => liveView.toggleView(),
+  });
+
+  // The guided tour highlights the technical dashboard's own panels, so
+  // switch out of the simplified live screen whenever it starts.
+  const presentationStart = presentation.start.bind(presentation);
+  presentation.start = (options) => {
+    if (liveView.active) liveView.toggleView();
+    return presentationStart(options);
+  };
+
   farmIntelView.setSeasonDate(farmIntel.seasonDate);
   farmIntelView.renderNotifications(notifications);
 
@@ -1216,6 +1246,15 @@ function loop(now) {
   state.clock += dt;
 
   try {
+    if (growthSim) {
+      const fields = growthSim.tick(dt);
+      world.setFarmIntel({ fields, weather: (farmIntel.lastSnapshot && farmIntel.lastSnapshot.weather) || { risks: [] } });
+      liveViewAccum += dt;
+      if (liveView && liveViewAccum > 0.3) {
+        liveViewAccum = 0;
+        liveView.render(fields);
+      }
+    }
     world.update(dt, state.clock);
     animator.update(dt, state.speed);
     world.render();

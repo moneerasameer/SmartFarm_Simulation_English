@@ -40,7 +40,22 @@
     <span class="pill" id="pump-pill"><i class="dot"></i><span>Pump —</span></span>
   </div>
 
+  <div class="topbar-live" id="topbar-live" dir="rtl" lang="ar">
+    <span class="chip" id="live-farm-status">—</span>
+    <div class="seg-group" id="live-mode-toggle">
+      <button type="button" class="seg active" data-mode="auto">تلقائي</button>
+      <button type="button" class="seg" data-mode="manual">يدوي</button>
+    </div>
+    <div class="seg-group" id="live-speed-toggle">
+      <button type="button" class="seg" data-speed="stop">إيقاف</button>
+      <button type="button" class="seg active" data-speed="x1">1x</button>
+      <button type="button" class="seg" data-speed="x5">5x</button>
+      <button type="button" class="seg" data-speed="x20">20x</button>
+    </div>
+  </div>
+
   <div class="topbar-right">
+    <button class="btn btn-ghost btn-small" id="live-view-toggle" dir="rtl" lang="ar" title="التبديل بين العرض المبسط والعرض التقني الكامل">العرض الكامل</button>
     <div class="metric-mini">
       <span class="metric-mini-label">Sample</span>
       <strong id="sample-pill">0 / 0</strong>
@@ -58,6 +73,7 @@
 
   <!-- ---------- LEFT PANEL ---------- -->
   <aside class="panel panel-left" id="left-panel">
+  <div id="left-full">
 
     <section class="card">
       <div class="card-head">
@@ -222,6 +238,8 @@
 
       <ul class="decision-log" id="decision-log"></ul>
     </section>
+  </div>
+  <div id="left-live" class="hidden" dir="rtl" lang="ar"></div>
   </aside>
 
   <!-- ---------- 3D VIEWPORT ---------- -->
@@ -250,6 +268,13 @@
       <button class="btn btn-ghost btn-small" data-view="gateway">Gateway</button>
       <button class="btn btn-ghost btn-small" data-view="station">Station</button>
       <button class="btn btn-ghost btn-small" id="labels-toggle" title="Show/hide sensor labels">Labels: on</button>
+    </div>
+
+    <div class="view-buttons live-quick-views hidden" id="live-quick-views" dir="rtl" lang="ar">
+      <button class="btn btn-ghost btn-small" data-view="grape">🍇 العنب</button>
+      <button class="btn btn-ghost btn-small" data-view="greenhouse">🍅 الدفيئة</button>
+      <button class="btn btn-ghost btn-small" data-view="maize">🌽 الذرة</button>
+      <button class="btn btn-ghost btn-small" data-view="robotView">🤖 الروبوت</button>
     </div>
 
     <div class="legend">
@@ -300,6 +325,7 @@
 
   <!-- ---------- RIGHT PANEL ---------- -->
   <aside class="panel panel-right">
+  <div id="right-full">
     <nav class="tabs" id="tabs">
       <button class="tab" data-tab="guided" title="A narrated, step-by-step walkthrough of how one sensor reading becomes an irrigation decision">Guided</button>
       <button class="tab active" data-tab="charts" title="Live graphs: soil moisture, temperature, humidity, packet delivery and pump activity">Charts</button>
@@ -662,8 +688,13 @@
         </div>
       </section>
     </div>
+  </div>
+  <div id="right-live" class="hidden" dir="rtl" lang="ar"></div>
   </aside>
 </main>
+
+<!-- ======================= LIVE ALERT TICKER ======================= -->
+<div id="live-alert-bar" class="hidden" dir="rtl" lang="ar"></div>
 
 <!-- ======================= STATUS BAR ======================= -->
 <footer class="statusbar">

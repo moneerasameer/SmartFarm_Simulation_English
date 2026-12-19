@@ -128,6 +128,11 @@ export const SITE = {
     pump: { position: [-32, 8, 26], target: [-45, 3, 21] },
     gateway: { position: [16, 11, -8], target: [30, 8, -24] },
     station: { position: [22, 9, 22], target: [38, 3, 14] },
+    // Quick single-field views used by the simplified live-growth screen.
+    grape: { position: [-36, 10, 8], target: [-28, 1, -8] },
+    greenhouse: { position: [-36, 10, 30], target: [-28, 1, 14] },
+    maize: { position: [-12, 10, 30], target: [-4, 1, 14] },
+    robotView: { position: [-28, 15, 12], target: [-28, 0, -8] },
   },
 };
 
