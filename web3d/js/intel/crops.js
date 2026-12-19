@@ -173,6 +173,27 @@ export const CROPS = {
       image: null,
     },
   },
+  grape: {
+    name: 'Grape',
+    soil: { dry: 22, wet: 35 },
+    temp: { optimal: [15, 32], heatStress: 38, coldStress: -2 },
+    humidity: { optimal: [30, 65] },
+    growthDays: [150, 185],
+    stages: [
+      { name: 'Bud break', end: 0.12, kc: 0.3 },
+      { name: 'Flowering', end: 0.3, kc: 0.5, heatSensitive: true },
+      { name: 'Fruit set / berry growth', end: 0.55, kc: 0.7 },
+      { name: 'Véraison (colour change)', end: 0.8, kc: 0.55 },
+      { name: 'Harvest-ready', end: 1.0, kc: 0.45, final: true },
+    ],
+    indicator: {
+      label: 'Share of clusters at full colour (véraison complete)',
+      unit: '%',
+      threshold: 70,
+      help: 'Harvest when most clusters have fully changed colour and sugar (Brix) suits the variety.',
+      image: null,
+    },
+  },
   pumpkin: {
     name: 'Pumpkin',
     soil: { dry: 30, wet: 45 },
@@ -253,7 +274,7 @@ export function growthStage(profile, ageDays, growthDays, override = '') {
  * different growth stages for the demonstration.
  */
 export function defaultFields(zones, seasonDate) {
-  const offsets = { A: 72, B: 38, C: 55, D: 70 };
+  const offsets = { A: 72, B: 38, C: 110, D: 70 };
   // Field A starts as bare, unplanted land: the dashboard shows it as a
   // soil-suitability check ("is this soil ready for this crop?") instead of a
   // growth stage, and the 3D twin shows no crop there until it is planted.

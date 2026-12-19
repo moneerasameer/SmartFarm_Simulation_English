@@ -90,7 +90,7 @@ export const SITE = {
   zones: [
     { id: 'A', name: 'Field A', crop: 'tomato', center: { x: -28, z: 14 }, size: { x: 20, z: 12 }, node: 'nodeA', soilSensor: { x: -24, z: 17.2 } },
     { id: 'B', name: 'Field B', crop: 'maize', center: { x: -4, z: 14 }, size: { x: 20, z: 12 }, node: 'nodeB', soilSensor: { x: 0.5, z: 17.2 } },
-    { id: 'C', name: 'Field C', crop: 'sunflower', center: { x: -28, z: -8 }, size: { x: 20, z: 12 }, node: 'nodeC', soilSensor: { x: -24, z: -4.8 } },
+    { id: 'C', name: 'Field C', crop: 'grape', center: { x: -28, z: -8 }, size: { x: 20, z: 12 }, node: 'nodeC', soilSensor: { x: -24, z: -4.8 } },
     { id: 'D', name: 'Field D', crop: 'pumpkin', center: { x: -4, z: -8 }, size: { x: 20, z: 12 }, node: 'nodeD', soilSensor: { x: 0.5, z: -4.8 } },
   ],
 

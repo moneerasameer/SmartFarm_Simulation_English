@@ -398,9 +398,99 @@ export function createWorld({ canvas, labelsContainer }) {
     return new THREE.CanvasTexture(canvas);
   }
 
+  /** A 5-lobed palmate grape-leaf silhouette (greyscale mask: colour comes
+   * from the part's own material.color, same convention as makeLeafTexture). */
+  function makeGrapeLeafTexture() {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    const cx = size / 2; const cy = size / 2 + 6;
+    const R0 = 28; const R1 = 21;
+    ctx.beginPath();
+    for (let i = 0; i <= 128; i += 1) {
+      const a = (i / 128) * Math.PI * 2 - Math.PI / 2;
+      const r = R0 + R1 * Math.cos(5 * a) * (0.55 + 0.45 * Math.cos(a * 0.5));
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r * 0.92;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(cx, cy - R0 - R1, cx, cy + R0 + R1);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(1, 'rgba(195,195,195,0.95)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.2;
+    for (let lobe = 0; lobe < 5; lobe += 1) {
+      const a = (lobe / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * (R0 + R1) * 0.9, cy + Math.sin(a) * (R0 + R1) * 0.82);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  /** A jagged, serrated, elongated tomato-leaflet silhouette. */
+  function makeTomatoLeafTexture() {
+    const w = 96; const h = 136;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2;
+    const teeth = 13;
+    ctx.beginPath();
+    for (let i = 0; i <= 160; i += 1) {
+      const t = i / 160;
+      const y = t * h;
+      const taper = Math.sin(Math.PI * t);
+      const jag = 1 + 0.22 * Math.sin(t * teeth * Math.PI * 2);
+      const half = (w * 0.34) * taper * jag;
+      const x = cx + half;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let i = 160; i >= 0; i -= 1) {
+      const t = i / 160;
+      const y = t * h;
+      const taper = Math.sin(Math.PI * t);
+      const jag = 1 + 0.22 * Math.sin(t * teeth * Math.PI * 2 + Math.PI);
+      const half = (w * 0.34) * taper * jag;
+      const x = cx - half;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(cx, 0, cx, h);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(1, 'rgba(200,200,200,0.95)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(cx, 3); ctx.lineTo(cx, h - 3); ctx.stroke();
+    ctx.lineWidth = 0.9;
+    for (let i = 1; i < 6; i += 1) {
+      const y = (i / 6) * h;
+      ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx + 13, y - 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx - 13, y - 8); ctx.stroke();
+    }
+    ctx.restore();
+    return new THREE.CanvasTexture(canvas);
+  }
+
   const skinTexture = makeSkinTexture(55);
   const stemTexture = makeStemTexture();
   const leafTexture = makeLeafTexture();
+  const grapeLeafTexture = makeGrapeLeafTexture();
+  const tomatoLeafTexture = makeTomatoLeafTexture();
   // Flat quad; a painted, alpha-cutout leaf silhouette (see makeLeafTexture)
   // makes it read as a real leaf, not a floating card.
   const leafGeometry = new THREE.PlaneGeometry(0.22, 0.13);
@@ -432,12 +522,53 @@ export function createWorld({ canvas, labelsContainer }) {
    * texture (alpha-cutout, double-sided) and `skin` applies the mottled
    * produce-skin texture to round fruit/stem shapes.
    */
+  /** A tapering, cone-shaped bunch of individually placed berries (several
+   * rows, narrowing toward the bottom), instead of a handful of scattered
+   * spheres — the same arrangement as the grape realism showcase. */
+  function grapeCluster(baseDy, baseDz) {
+    const offs = [];
+    const rows = 4;
+    for (let r = 0; r < rows; r += 1) {
+      const rowRadius = 0.065 * (1 - r / rows) + 0.012;
+      const count = Math.max(2, Math.round(5 * (1 - r / rows)) + 1);
+      for (let k = 0; k < count; k += 1) {
+        const a = (k / count) * Math.PI * 2;
+        offs.push({
+          dx: Math.cos(a) * rowRadius,
+          dy: baseDy - r * 0.055,
+          dz: baseDz + Math.sin(a) * rowRadius,
+        });
+      }
+    }
+    return offs;
+  }
+
   function cropPartDefs(crop) {
     const stem = {
       key: 'stem', geometry: new THREE.CylinderGeometry(0.055, 0.075, 0.58, 7), color: 0x3a6b2e,
       offsets: [{ dy: 0.29 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
     };
     switch (crop) {
+      case 'grape':
+        // A woody trunk/post, a dense palmate-leaf canopy, and a tapering
+        // cone-shaped cluster of individually placed berries with a glossy
+        // clearcoat skin — matching the grape realism showcase.
+        return [
+          {
+            key: 'trunk', geometry: new THREE.CylinderGeometry(0.09, 0.14, 1.3, 7), color: 0x5a4632,
+            offsets: [{ dy: 0.65 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0, skin: true,
+          },
+          {
+            key: 'leaves', geometry: leafGeometry, color: 0x4a7c3a, colorJitter: 0.12, leafTex: grapeLeafTexture,
+            offsets: leafRing(9, 0.62, 0.1, 0.3, -0.15),
+            scaleXYZ: [2.3, 2.3, 1], tint: false, minGrowth: 0, leaf: true,
+          },
+          {
+            key: 'clusters', geometry: new THREE.IcosahedronGeometry(0.052, 1), color: 0x90b44b, glossy: true,
+            offsets: grapeCluster(0.78, 0.18),
+            scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.45, skin: true,
+          },
+        ];
       case 'maize':
         return [
           {
@@ -596,16 +727,22 @@ export function createWorld({ canvas, labelsContainer }) {
         return [
           stem,
           {
-            key: 'leaves', geometry: leafGeometry, color: 0x2f6b2a, colorJitter: 0.12,
-            offsets: leafRing(5, 0.22, 0.11, 0.1, -0.3),
-            scaleXYZ: [1.1, 1.2, 1], tint: false, minGrowth: 0, leaf: true,
+            // the support stake the stem is tied to
+            key: 'stake', geometry: new THREE.CylinderGeometry(0.018, 0.022, 0.64, 6), color: 0x8a6b43,
+            offsets: [{ dx: 0.09, dy: 0.32, dz: 0.02 }], scaleXYZ: [1, 1, 1], tint: false, minGrowth: 0,
           },
           {
-            key: 'fruit', geometry: new THREE.SphereGeometry(0.1, 9, 7), color: 0x3f8f3a, colorJitter: 0.06,
+            key: 'leaves', geometry: leafGeometry, color: 0x2f6b2a, colorJitter: 0.12, leafTex: tomatoLeafTexture,
+            offsets: leafRing(7, 0.22, 0.09, 0.1, -0.3),
+            scaleXYZ: [1.3, 1.6, 1], tint: false, minGrowth: 0, leaf: true,
+          },
+          {
+            key: 'fruit', geometry: new THREE.SphereGeometry(0.1, 9, 7), color: 0x3e6b2f, colorJitter: 0.06, glossy: true,
             offsets: [
               { dx: 0.09, dy: 0.62, dz: 0.05 },
               { dx: -0.08, dy: 0.56, dz: -0.06 },
               { dx: 0.02, dy: 0.7, dz: 0.08 },
+              { dx: 0.12, dy: 0.46, dz: -0.04 },
             ],
             scaleXYZ: [1, 1, 1], tint: true, minGrowth: 0.35, skin: true,
           },
@@ -653,12 +790,17 @@ export function createWorld({ canvas, labelsContainer }) {
     const instanceColorTmp = new THREE.Color();
     const parts = cropPartDefs(crop).map((def) => {
       const count = plantBases.length * def.offsets.length;
-      // per-field clone so crop maturity can be shown as a colour change
-      const material = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.85 });
+      // per-field clone so crop maturity can be shown as a colour change.
+      // glossy fruit (grape/tomato skin) just uses a lower roughness for a
+      // sharper sun highlight: a physical/clearcoat material would need a
+      // scene environment map to avoid looking dark, which this scene has not.
+      const material = new THREE.MeshStandardMaterial({
+        color: def.color, roughness: def.glossy ? 0.32 : 0.85, metalness: def.glossy ? 0.05 : 0,
+      });
       if (def.leaf) {
         // alpha-test cutout (not `transparent`) so overlapping leaf cards still
         // depth-sort and shadow correctly against each other and other meshes
-        material.map = leafTexture;
+        material.map = def.leafTex || leafTexture;
         material.alphaTest = 0.5;
         material.side = THREE.DoubleSide;
       } else if (def.skin) {
@@ -691,7 +833,7 @@ export function createWorld({ canvas, labelsContainer }) {
       group.add(mesh);
       return {
         key: def.key, mesh, material, baseColor: material.color.clone(),
-        tint: Boolean(def.tint), minGrowth: def.minGrowth || 0, instances,
+        tint: Boolean(def.tint), minGrowth: def.minGrowth || 0, instances, glossy: Boolean(def.glossy),
       };
     });
 
@@ -1549,6 +1691,32 @@ export function createWorld({ canvas, labelsContainer }) {
     tomato: 0xd7301f, maize: 0xe3b93c, lettuce: 0x9bd05a, beans: 0x7cc243, pepper: 0xd7301f,
     cucumber: 0x4fa35a, sunflower: 0x5c4320, pumpkin: 0xd97a1f,
   };
+  // Crops with a true multi-stop ripeness gradient (not a single flat colour):
+  // unripe -> mid-ripening -> fully ripe, matching the grape/tomato realism
+  // showcase exactly. Other crops keep the simpler base-colour -> RIPE_COLOR lerp.
+  const RIPE_STOPS = {
+    grape: [
+      { at: 0, color: new THREE.Color(0x90b44b) },
+      { at: 0.5, color: new THREE.Color(0x8e4585) },
+      { at: 1, color: new THREE.Color(0x3a102e) },
+    ],
+    tomato: [
+      { at: 0, color: new THREE.Color(0x3e6b2f) },
+      { at: 0.5, color: new THREE.Color(0xe08e2a) },
+      { at: 1, color: new THREE.Color(0xc81d11) },
+    ],
+  };
+  function stopLerp(stops, t) {
+    const clamped = THREE.MathUtils.clamp(t, 0, 1);
+    for (let i = 0; i < stops.length - 1; i += 1) {
+      const a = stops[i]; const b = stops[i + 1];
+      if (clamped >= a.at && clamped <= b.at) {
+        const span = Math.max(1e-6, b.at - a.at);
+        return a.color.clone().lerp(b.color, (clamped - a.at) / span);
+      }
+    }
+    return stops[stops.length - 1].color.clone();
+  }
   const fieldIntel = {};
   const dryBedColor = new THREE.Color(1.0, 0.93, 0.8);
   const wetBedColor = new THREE.Color(0.42, 0.5, 0.62);
@@ -1695,10 +1863,17 @@ export function createWorld({ canvas, labelsContainer }) {
       }
 
       // maturity: green -> ripe colour, on every fruit/head part of this field's plants
-      ripeColorTmp.setHex(RIPE_COLOR[field.config.crop] || 0xd7301f);
+      const ripeStops = RIPE_STOPS[field.config.crop];
+      if (!ripeStops) ripeColorTmp.setHex(RIPE_COLOR[field.config.crop] || 0xd7301f);
       const ripeness = field.harvest.age === null ? 0 : (field.harvest.status === 'ready' ? 1 : Math.min(0.7, extra.readiness * 0.7));
       visual.parts.forEach((part) => {
-        if (part.tint) part.material.color.copy(part.baseColor).lerp(ripeColorTmp, ripeness);
+        if (!part.tint) return;
+        if (ripeStops) {
+          part.material.color.copy(stopLerp(ripeStops, ripeness));
+          if (part.glossy) part.material.roughness = THREE.MathUtils.lerp(0.45, 0.22, ripeness);
+        } else {
+          part.material.color.copy(part.baseColor).lerp(ripeColorTmp, ripeness);
+        }
       });
 
       // plant size: bare/unplanted land shows no crop at all; once planted, a
