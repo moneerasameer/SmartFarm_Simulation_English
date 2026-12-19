@@ -334,6 +334,7 @@ async function init() {
   farmIntelView.renderNotifications(notifications);
 
   bindUi();
+  setupRobotPanel();
   world.resize();
   world.render();
   startAnimationLoop();
@@ -1091,6 +1092,57 @@ function bindUi() {
   }
   window.addEventListener('resize', onResize);
   bindComponentPicking();
+}
+
+/* ------------------------------------------------------------------ */
+/* Vineyard inspection robot panel (Arabic)                           */
+/* ------------------------------------------------------------------ */
+const ROBOT_STATE_LABELS = {
+  driving: 'يتنقل', inspecting: 'يفحص كرمة', returning: 'عائد للشحن', charging: 'يشحن',
+};
+
+function setupRobotPanel() {
+  const robot = world.vineyardRobot;
+  if (!robot) return;
+
+  const telemetry = robot.getTelemetry();
+  const mapEl = $('robot-map');
+  const cells = [];
+  for (let i = 0; i < telemetry.rows * telemetry.cols; i += 1) {
+    const cell = document.createElement('div');
+    cell.className = 'robot-map-cell';
+    mapEl.appendChild(cell);
+    cells.push(cell);
+  }
+
+  $('robot-start-btn').addEventListener('click', () => robot.start());
+  $('robot-stop-btn').addEventListener('click', () => robot.stop());
+  $('robot-charge-btn').addEventListener('click', () => robot.returnToCharge());
+  $('robot-follow-btn').addEventListener('click', () => {
+    const nowActive = !$('robot-follow-btn').classList.contains('active');
+    $('robot-follow-btn').classList.toggle('active', nowActive);
+    robot.setFollowCamera(nowActive);
+  });
+
+  function refresh() {
+    const snap = robot.getTelemetry();
+    $('robot-state-chip').textContent = ROBOT_STATE_LABELS[snap.state] || snap.state;
+    $('robot-state-chip').className = `chip ${snap.active ? 'chip-ok' : 'chip-warn'}`;
+    $('robot-battery').textContent = `${snap.battery.toFixed(0)}%`;
+    $('robot-soil').textContent = snap.lastSoilReading === null ? '—' : `${snap.lastSoilReading}%`;
+    $('robot-vine').textContent = snap.currentVineNumber === null ? '—' : `#${snap.currentVineNumber}`;
+    if (snap.lastAlert) $('robot-alert').textContent = snap.lastAlert;
+    snap.vineStatuses.forEach((status, i) => {
+      const cell = cells[i];
+      if (!cell) return;
+      cell.className = `robot-map-cell ${status === 'unknown' ? '' : status}`.trim();
+    });
+    const inspected = snap.vineStatuses.filter((s) => s !== 'unknown').length;
+    $('robot-map-chip').textContent = `${inspected}/${snap.vineStatuses.length} مفحوصة`;
+  }
+
+  refresh();
+  window.setInterval(refresh, 400);
 }
 
 function bindComponentPicking() {

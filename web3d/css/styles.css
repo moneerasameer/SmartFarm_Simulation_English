@@ -843,6 +843,35 @@ body.presenting .workspace { grid-template-columns: 316px minmax(0, 1fr) 486px; 
 .tag-reference { color: #c9d6ea; background: rgba(148, 163, 184, .10); border-color: rgba(148, 163, 184, .35); }
 .guided-data-legend { display: flex; flex-wrap: wrap; gap: 4px; }
 
+/* ============================== VINEYARD ROBOT (Arabic panel) ============================== */
+#panel-robot, [data-panel="robot"] { font-family: "Geeza Pro", "Segoe UI", Tahoma, sans-serif; }
+.robot-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.robot-stat {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(10, 21, 36, .6);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.robot-stat-label { font-size: 10.5px; color: var(--text-faint); }
+.robot-stat-value { font-size: 16px; font-weight: 650; color: var(--text); font-family: var(--mono); }
+.robot-map {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  direction: ltr;
+}
+.robot-map-cell {
+  aspect-ratio: 1;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: rgba(100, 116, 139, .18);
+  transition: background .25s, border-color .25s;
+}
+.robot-map-cell.healthy { background: rgba(52, 211, 153, .5); border-color: var(--green); }
+.robot-map-cell.thirsty { background: rgba(245, 158, 11, .5); border-color: var(--amber); }
+.robot-map-cell.disease { background: rgba(239, 68, 68, .5); border-color: var(--red); }
+
 /* ============================== FARM AI / INTELLIGENCE ============================== */
 .farmai-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 4px; }
 .farmai-top .field { flex: 1 1 140px; min-width: 120px; }

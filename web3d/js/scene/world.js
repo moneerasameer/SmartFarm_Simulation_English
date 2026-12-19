@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SITE } from '../config.js';
 import { LabelLayer } from './labels.js';
+import { createVineyardRobot } from './vineyard-robot.js';
+import { createRobotTelemetrySource } from '../intel/robot-sim.js';
 
 /* ------------------------------------------------------------------ */
 /* Deterministic pseudo-random generator (reproducible plant layout)   */
@@ -906,6 +908,7 @@ export function createWorld({ canvas, labelsContainer }) {
     }
   }
 
+  let grapeRobotSite = null;
   SITE.zones.forEach((zone) => {
     const group = new THREE.Group();
     world.add(group);
@@ -961,6 +964,10 @@ export function createWorld({ canvas, labelsContainer }) {
           ], 0.012, wireMaterial, 8);
         });
       }
+    }
+
+    if (crop === 'grape') {
+      grapeRobotSite = { group, plantBases, rows, cols, bedTop };
     }
 
     const instanceColorTmp = new THREE.Color();
@@ -1045,6 +1052,20 @@ export function createWorld({ canvas, labelsContainer }) {
     };
     applyFieldGrowth(zone.id, zone.id === 'A' ? 0 : 1); // Field A starts as bare, unplanted land
   });
+
+  /* ---------------- vineyard inspection robot (Field C only) ---------------- */
+  const vineyardRobot = grapeRobotSite
+    ? createVineyardRobot({
+      scene: grapeRobotSite.group,
+      plantBases: grapeRobotSite.plantBases,
+      rows: grapeRobotSite.rows,
+      cols: grapeRobotSite.cols,
+      bedTop: grapeRobotSite.bedTop,
+      camera,
+      controls,
+      telemetry: createRobotTelemetrySource(grapeRobotSite.rows * grapeRobotSite.cols),
+    })
+    : null;
 
   /* ---------------- water tank ---------------- */
   const tankSpec = SITE.tanks[0];
@@ -2277,6 +2298,7 @@ export function createWorld({ canvas, labelsContainer }) {
 
     updateFarmIntel(dt, elapsed);
     updateGrapeFoliage(dt, elapsed);
+    if (vineyardRobot) vineyardRobot.update(dt, elapsed);
     labels.update();
   }
 
@@ -2345,6 +2367,7 @@ export function createWorld({ canvas, labelsContainer }) {
     fieldIntel,
     screenPositionOf,
     setView,
+    vineyardRobot,
     update,
     render,
     resize,

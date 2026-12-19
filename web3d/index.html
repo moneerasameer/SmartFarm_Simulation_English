@@ -309,6 +309,7 @@
       <button class="tab" data-tab="notifications" title="Smart alerts from the Farm AI layer: crop health, harvest, weather">Notifications <em class="tab-badge" id="tab-notif-count">0</em></button>
       <button class="tab" data-tab="results" title="Saved output figures and logs from the project's MATLAB, VHDL and SystemC parts">Previous results</button>
       <button class="tab" data-tab="system" title="Automated self-checks, the data pipeline diagram, and links to the test suites">System</button>
+      <button class="tab" data-tab="robot" title="A small inspection robot patrolling the grape vineyard rows (Field C)">روبوت الحقل</button>
     </nav>
 
     <div class="tab-panels">
@@ -623,6 +624,41 @@
           <a href="docs/AUTONOMOUS_INTELLIGENCE.md" target="_blank" rel="noopener">Autonomous intelligence guide</a>
           <a href="README.md" target="_blank" rel="noopener">Run instructions (README)</a>
           <a href="showcase_grape_tomato.html" target="_blank" rel="noopener">Grape &amp; tomato 3D realism showcase</a>
+        </div>
+      </section>
+
+      <section class="tab-panel" data-panel="robot" dir="rtl" lang="ar">
+        <p class="hint" dir="rtl" lang="ar">
+          روبوت تفتيش صغير يجول بين صفوف كرمة العنب (الحقل C)، يتوقف عند كل كرمة لفحصها ثم يصنّف حالتها.
+          البيانات أدناه محاكاة حاليًا (ملف <code>js/intel/robot-sim.js</code>)، بصيغة جاهزة لاستبدالها لاحقًا
+          بقراءات حقيقية من حساسات ESP32 دون تغيير شكل الروبوت أو حركته.
+        </p>
+
+        <div class="card" dir="rtl" lang="ar">
+          <div class="card-head"><h2>حالة الروبوت</h2><span class="chip" id="robot-state-chip">—</span></div>
+          <div class="robot-stats">
+            <div class="robot-stat"><span class="robot-stat-label">البطارية</span><span class="robot-stat-value" id="robot-battery">—</span></div>
+            <div class="robot-stat"><span class="robot-stat-label">رطوبة التربة (آخر قراءة)</span><span class="robot-stat-value" id="robot-soil">—</span></div>
+            <div class="robot-stat"><span class="robot-stat-label">رقم الكرمة الحالية</span><span class="robot-stat-value" id="robot-vine">—</span></div>
+          </div>
+          <p class="micro-note" id="robot-alert">بانتظار أول فحص…</p>
+          <div class="inline-row" style="margin-top:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-small" id="robot-start-btn">تشغيل</button>
+            <button class="btn btn-ghost btn-small" id="robot-stop-btn">إيقاف</button>
+            <button class="btn btn-ghost btn-small" id="robot-charge-btn">عودة للشحن</button>
+            <button class="btn btn-ghost btn-small" id="robot-follow-btn">متابعة بالكاميرا</button>
+          </div>
+        </div>
+
+        <div class="card" dir="rtl" lang="ar">
+          <div class="card-head"><h2>خريطة الكروم</h2><span class="chip" id="robot-map-chip">—</span></div>
+          <p class="micro-note">
+            كل مربع = كرمة عنب واحدة؛ يتلوّن بعد أن يفحصها الروبوت:
+            <span style="color:var(--green)">أخضر = سليمة</span> ·
+            <span style="color:var(--amber)">أصفر = عطشى</span> ·
+            <span style="color:var(--red)">أحمر = اشتباه إصابة</span>.
+          </p>
+          <div class="robot-map" id="robot-map"></div>
         </div>
       </section>
     </div>
