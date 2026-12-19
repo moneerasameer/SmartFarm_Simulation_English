@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Grape &amp; Tomato Realism Showcase — Smart Farm 3D</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1420; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  #stage { position: relative; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .panel {
+    position: absolute; top: 16px; left: 16px; z-index: 4;
+    background: rgba(10, 16, 26, 0.82); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px; padding: 14px 18px; color: #e8f0ff; width: 300px;
+    backdrop-filter: blur(6px);
+  }
+  .panel h1 { font-size: 14px; margin: 0 0 4px; color: #7ee3b8; }
+  .panel p.sub { font-size: 11.5px; color: #9fb3c8; margin: 0 0 12px; line-height: 1.5; }
+  .crop-block { margin-bottom: 14px; }
+  .crop-block label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+  .crop-block input[type="range"] { width: 100%; accent-color: #7ee3b8; }
+  .status-line { font-size: 12px; margin-top: 4px; padding: 3px 8px; border-radius: 6px; display: inline-block; }
+  .status-notready { background: rgba(120,120,120,0.25); color: #cfd8e3; }
+  .status-near { background: rgba(230,160,40,0.25); color: #ffcf7a; }
+  .status-ready { background: rgba(200,40,40,0.3); color: #ff9a9a; }
+  .hint { position: absolute; bottom: 14px; left: 16px; z-index: 4; color: #cdd9e8; font-size: 12px; background: rgba(10,16,26,0.6); padding: 6px 10px; border-radius: 8px; }
+  .float-label {
+    position: absolute; z-index: 3; transform: translate(-50%, -100%);
+    background: rgba(10,16,26,0.85); color: #fff; font-size: 11.5px; padding: 4px 9px;
+    border-radius: 7px; border: 1px solid rgba(255,255,255,0.15); white-space: nowrap; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+
+  <div class="panel">
+    <h1>Grape &amp; Tomato — Ripeness Showcase</h1>
+    <p class="sub">Drag the sliders to preview each crop's true ripeness colour interpolation. Drag the scene to orbit, scroll to zoom.</p>
+
+    <div class="crop-block">
+      <label><span>🍇 Grape ripeness</span><span id="grape-pct">0%</span></label>
+      <input type="range" id="grape-slider" min="0" max="100" value="0" />
+      <span class="status-line status-notready" id="grape-status">Not ready</span>
+    </div>
+
+    <div class="crop-block">
+      <label><span>🍅 Tomato ripeness</span><span id="tomato-pct">0%</span></label>
+      <input type="range" id="tomato-slider" min="0" max="100" value="0" />
+      <span class="status-line status-notready" id="tomato-status">Not ready</span>
+    </div>
+  </div>
+
+  <div class="hint">Procedural three.js scene · no external 3D assets · shadows + OrbitControls</div>
+  <div class="float-label" id="label-grape">Grape — 0% · Not ready</div>
+  <div class="float-label" id="label-tomato">Tomato — 0% · Not ready</div>
+</div>
+
+<script type="module">
+  import { createShowcase } from './js/showcase/grape-tomato.js';
+
+  const canvas = document.getElementById('scene');
+  const labelGrape = document.getElementById('label-grape');
+  const labelTomato = document.getElementById('label-tomato');
+
+  const scene = createShowcase({ canvas, labelGrape, labelTomato });
+
+  const grapeSlider = document.getElementById('grape-slider');
+  const tomatoSlider = document.getElementById('tomato-slider');
+  const grapePct = document.getElementById('grape-pct');
+  const tomatoPct = document.getElementById('tomato-pct');
+  const grapeStatus = document.getElementById('grape-status');
+  const tomatoStatus = document.getElementById('tomato-status');
+
+  function statusClass(pct) {
+    if (pct >= 80) return ['status-ready', 'Ready for harvest'];
+    if (pct >= 40) return ['status-near', 'Near harvest'];
+    return ['status-notready', 'Not ready'];
+  }
+
+  function wire(slider, pctEl, statusEl, setter) {
+    slider.addEventListener('input', () => {
+      const pct = Number(slider.value);
+      pctEl.textContent = `${pct}%`;
+      const [cls, text] = statusClass(pct);
+      statusEl.className = `status-line ${cls}`;
+      statusEl.textContent = text;
+      setter(pct);
+    });
+  }
+  wire(grapeSlider, grapePct, grapeStatus, scene.setGrapeRipeness);
+  wire(tomatoSlider, tomatoPct, tomatoStatus, scene.setTomatoRipeness);
+</script>
+</body>
+</html>
