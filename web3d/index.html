@@ -40,14 +40,14 @@
     <span class="pill" id="pump-pill"><i class="dot"></i><span>Pump —</span></span>
   </div>
 
-  <div class="topbar-live" id="topbar-live" dir="rtl" lang="ar">
+  <div class="topbar-live" id="topbar-live">
     <span class="chip" id="live-farm-status">—</span>
     <div class="seg-group" id="live-mode-toggle">
-      <button type="button" class="seg active" data-mode="auto">تلقائي</button>
-      <button type="button" class="seg" data-mode="manual">يدوي</button>
+      <button type="button" class="seg active" data-mode="auto">Auto</button>
+      <button type="button" class="seg" data-mode="manual">Manual</button>
     </div>
     <div class="seg-group" id="live-speed-toggle">
-      <button type="button" class="seg" data-speed="stop">إيقاف</button>
+      <button type="button" class="seg" data-speed="stop">Pause</button>
       <button type="button" class="seg active" data-speed="x1">1x</button>
       <button type="button" class="seg" data-speed="x5">5x</button>
       <button type="button" class="seg" data-speed="x20">20x</button>
@@ -55,7 +55,7 @@
   </div>
 
   <div class="topbar-right">
-    <button class="btn btn-ghost btn-small" id="live-view-toggle" dir="rtl" lang="ar" title="التبديل بين العرض المبسط والعرض التقني الكامل">العرض الكامل</button>
+    <button class="btn btn-ghost btn-small" id="live-view-toggle" title="Switch between the simplified live view and the full technical dashboard">Full View</button>
     <div class="metric-mini">
       <span class="metric-mini-label">Sample</span>
       <strong id="sample-pill">0 / 0</strong>
@@ -239,7 +239,7 @@
       <ul class="decision-log" id="decision-log"></ul>
     </section>
   </div>
-  <div id="left-live" class="hidden" dir="rtl" lang="ar"></div>
+  <div id="left-live" class="hidden"></div>
   </aside>
 
   <!-- ---------- 3D VIEWPORT ---------- -->
@@ -270,11 +270,11 @@
       <button class="btn btn-ghost btn-small" id="labels-toggle" title="Show/hide sensor labels">Labels: on</button>
     </div>
 
-    <div class="view-buttons live-quick-views hidden" id="live-quick-views" dir="rtl" lang="ar">
-      <button class="btn btn-ghost btn-small" data-view="grape">🍇 العنب</button>
-      <button class="btn btn-ghost btn-small" data-view="greenhouse">🍅 الدفيئة</button>
-      <button class="btn btn-ghost btn-small" data-view="maize">🌽 الذرة</button>
-      <button class="btn btn-ghost btn-small" data-view="robotView">🤖 الروبوت</button>
+    <div class="view-buttons live-quick-views hidden" id="live-quick-views">
+      <button class="btn btn-ghost btn-small" data-view="grape">🍇 Vineyard</button>
+      <button class="btn btn-ghost btn-small" data-view="greenhouse">🍅 Greenhouse</button>
+      <button class="btn btn-ghost btn-small" data-view="maize">🌽 Corn Field</button>
+      <button class="btn btn-ghost btn-small" data-view="robotView">🤖 Robot</button>
     </div>
 
     <div class="legend">
@@ -335,7 +335,7 @@
       <button class="tab" data-tab="notifications" title="Smart alerts from the Farm AI layer: crop health, harvest, weather">Notifications <em class="tab-badge" id="tab-notif-count">0</em></button>
       <button class="tab" data-tab="results" title="Saved output figures and logs from the project's MATLAB, VHDL and SystemC parts">Previous results</button>
       <button class="tab" data-tab="system" title="Automated self-checks, the data pipeline diagram, and links to the test suites">System</button>
-      <button class="tab" data-tab="robot" title="A small inspection robot patrolling the grape vineyard rows (Field C)">روبوت الحقل</button>
+      <button class="tab" data-tab="robot" title="A small inspection robot patrolling the grape vineyard rows (Field C)">Field Robot</button>
     </nav>
 
     <div class="tab-panels">
@@ -653,48 +653,48 @@
         </div>
       </section>
 
-      <section class="tab-panel" data-panel="robot" dir="rtl" lang="ar">
-        <p class="hint" dir="rtl" lang="ar">
-          روبوت تفتيش صغير يجول بين صفوف كرمة العنب (الحقل C)، يتوقف عند كل كرمة لفحصها ثم يصنّف حالتها.
-          البيانات أدناه محاكاة حاليًا (ملف <code>js/intel/robot-sim.js</code>)، بصيغة جاهزة لاستبدالها لاحقًا
-          بقراءات حقيقية من حساسات ESP32 دون تغيير شكل الروبوت أو حركته.
+      <section class="tab-panel" data-panel="robot">
+        <p class="hint">
+          A small inspection robot patrols the grape vineyard rows (Field C), stopping at each vine to inspect it and
+          classify its status. The data below is simulated for now (<code>js/intel/robot-sim.js</code>), in a format
+          ready to be replaced later with real ESP32 sensor readings, without changing the robot's shape or movement.
         </p>
 
-        <div class="card" dir="rtl" lang="ar">
-          <div class="card-head"><h2>حالة الروبوت</h2><span class="chip" id="robot-state-chip">—</span></div>
+        <div class="card">
+          <div class="card-head"><h2>Robot Status</h2><span class="chip" id="robot-state-chip">—</span></div>
           <div class="robot-stats">
-            <div class="robot-stat"><span class="robot-stat-label">البطارية</span><span class="robot-stat-value" id="robot-battery">—</span></div>
-            <div class="robot-stat"><span class="robot-stat-label">رطوبة التربة (آخر قراءة)</span><span class="robot-stat-value" id="robot-soil">—</span></div>
-            <div class="robot-stat"><span class="robot-stat-label">رقم الكرمة الحالية</span><span class="robot-stat-value" id="robot-vine">—</span></div>
+            <div class="robot-stat"><span class="robot-stat-label">Battery</span><span class="robot-stat-value" id="robot-battery">—</span></div>
+            <div class="robot-stat"><span class="robot-stat-label">Soil moisture (last reading)</span><span class="robot-stat-value" id="robot-soil">—</span></div>
+            <div class="robot-stat"><span class="robot-stat-label">Current vine number</span><span class="robot-stat-value" id="robot-vine">—</span></div>
           </div>
-          <p class="micro-note" id="robot-alert">بانتظار أول فحص…</p>
+          <p class="micro-note" id="robot-alert">Waiting for the first inspection…</p>
           <div class="inline-row" style="margin-top:8px; flex-wrap:wrap;">
-            <button class="btn btn-primary btn-small" id="robot-start-btn">تشغيل</button>
-            <button class="btn btn-ghost btn-small" id="robot-stop-btn">إيقاف</button>
-            <button class="btn btn-ghost btn-small" id="robot-charge-btn">عودة للشحن</button>
-            <button class="btn btn-ghost btn-small" id="robot-follow-btn">متابعة بالكاميرا</button>
+            <button class="btn btn-primary btn-small" id="robot-start-btn">Start</button>
+            <button class="btn btn-ghost btn-small" id="robot-stop-btn">Stop</button>
+            <button class="btn btn-ghost btn-small" id="robot-charge-btn">Return to Charge</button>
+            <button class="btn btn-ghost btn-small" id="robot-follow-btn">Follow Camera</button>
           </div>
         </div>
 
-        <div class="card" dir="rtl" lang="ar">
-          <div class="card-head"><h2>خريطة الكروم</h2><span class="chip" id="robot-map-chip">—</span></div>
+        <div class="card">
+          <div class="card-head"><h2>Vine Map</h2><span class="chip" id="robot-map-chip">—</span></div>
           <p class="micro-note">
-            كل مربع = كرمة عنب واحدة؛ يتلوّن بعد أن يفحصها الروبوت:
-            <span style="color:var(--green)">أخضر = سليمة</span> ·
-            <span style="color:var(--amber)">أصفر = عطشى</span> ·
-            <span style="color:var(--red)">أحمر = اشتباه إصابة</span>.
+            Each square = one vine; it colors in once the robot inspects it:
+            <span style="color:var(--green)">green = healthy</span> ·
+            <span style="color:var(--amber)">yellow = thirsty</span> ·
+            <span style="color:var(--red)">red = suspected disease</span>.
           </p>
           <div class="robot-map" id="robot-map"></div>
         </div>
       </section>
     </div>
   </div>
-  <div id="right-live" class="hidden" dir="rtl" lang="ar"></div>
+  <div id="right-live" class="hidden"></div>
   </aside>
 </main>
 
 <!-- ======================= LIVE ALERT TICKER ======================= -->
-<div id="live-alert-bar" class="hidden" dir="rtl" lang="ar"></div>
+<div id="live-alert-bar" class="hidden"></div>
 
 <!-- ======================= STATUS BAR ======================= -->
 <footer class="statusbar">

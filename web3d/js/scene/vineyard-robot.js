@@ -60,9 +60,9 @@ function shortestAngleDelta(from, to) {
 }
 
 function alertText(vineNumber, status, soil) {
-  if (status === VINE_STATUS.HEALTHY) return `الكرمة ${vineNumber}: سليمة (رطوبة ${soil}%)`;
-  if (status === VINE_STATUS.THIRSTY) return `الكرمة ${vineNumber}: عطشى - تحتاج ري (رطوبة ${soil}%)`;
-  return `الكرمة ${vineNumber}: اشتباه إصابة - تفقد ميداني (رطوبة ${soil}%)`;
+  if (status === VINE_STATUS.HEALTHY) return `Vine ${vineNumber}: healthy (moisture ${soil}%)`;
+  if (status === VINE_STATUS.THIRSTY) return `Vine ${vineNumber}: thirsty - needs irrigation (moisture ${soil}%)`;
+  return `Vine ${vineNumber}: suspected disease - field inspection needed (moisture ${soil}%)`;
 }
 
 /**

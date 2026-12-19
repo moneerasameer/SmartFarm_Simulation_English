@@ -74,6 +74,7 @@ export class GrowthSimulator {
         mode: 'auto', // 'auto' | 'manual'
         manualStageIndex: 0,
         manualControls: { irrigation: true, ventilation: true, lighting: true },
+        undoSnapshot: null,
         lastStatus: 'healthy',
         cycles: 0,
         lastHarvest: null,
@@ -100,14 +101,38 @@ export class GrowthSimulator {
     s.mode = next;
   }
 
+  /** A snapshot of the manual knobs, taken right before each change, so a
+   *  single click/drag can be undone without touching the growth clock. */
+  snapshotManual(s) {
+    s.undoSnapshot = { manualStageIndex: s.manualStageIndex, manualControls: { ...s.manualControls } };
+  }
+
   setManualStage(fieldId, stageIndex) {
     const s = this.state[fieldId];
-    if (s) s.manualStageIndex = Math.max(0, stageIndex | 0);
+    if (!s) return;
+    this.snapshotManual(s);
+    s.manualStageIndex = Math.max(0, stageIndex | 0);
   }
 
   setManualControl(fieldId, key, value) {
     const s = this.state[fieldId];
-    if (s) s.manualControls[key] = Boolean(value);
+    if (!s) return;
+    this.snapshotManual(s);
+    s.manualControls[key] = Boolean(value);
+  }
+
+  hasUndo(fieldId) {
+    const s = this.state[fieldId];
+    return Boolean(s && s.undoSnapshot);
+  }
+
+  /** Restore the manual knobs to how they were just before the last change. */
+  undoLastChange(fieldId) {
+    const s = this.state[fieldId];
+    if (!s || !s.undoSnapshot) return;
+    s.manualStageIndex = s.undoSnapshot.manualStageIndex;
+    s.manualControls = s.undoSnapshot.manualControls;
+    s.undoSnapshot = null;
   }
 
   /** Apply the auto/manual mode to every field at once ("whole farm" choice). */

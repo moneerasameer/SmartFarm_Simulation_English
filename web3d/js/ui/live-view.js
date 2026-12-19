@@ -1,10 +1,10 @@
 /**
- * "العرض المباشر" - the simplified, Arabic, non-technical live-growth screen.
+ * The simplified, non-technical live-growth screen ("Live View").
  *
  * Pure DOM rendering: all growth/health/control logic lives in
  * js/intel/growth-sim.js. This module only reads the field snapshots it is
  * given and renders cards/detail/alert text, and forwards user actions
- * (mode, speed, switches, harvest, plant) back through its callbacks.
+ * (mode, speed, switches, harvest, plant, undo) back through its callbacks.
  */
 
 const $ = (id) => document.getElementById(id);
@@ -13,61 +13,29 @@ const CROP_ICON = {
   tomato: '🍅', maize: '🌽', grape: '🍇', pumpkin: '🎃', lettuce: '🥬',
   beans: '🫘', pepper: '🫑', cucumber: '🥒', sunflower: '🌻',
 };
-const CROP_NAME_AR = {
-  tomato: 'بندورة', maize: 'ذرة', grape: 'عنب', pumpkin: 'قرع', lettuce: 'خس',
-  beans: 'فاصولياء', pepper: 'فلفل', cucumber: 'خيار', sunflower: 'عباد الشمس',
-};
-const STATUS_AR = {
-  healthy: 'سليم', attention: 'يحتاج انتباه', critical: 'حالة حرجة', ready: 'جاهز للحصاد', unknown: 'بانتظار البيانات',
-};
-const STAGE_AR = {
-  Establishment: 'التأسيس',
-  'Vegetative growth': 'نمو خضري',
-  Flowering: 'إزهار',
-  'Fruit development': 'تكوّن الثمار',
-  'Ripening / maturity': 'نضج',
-  Emergence: 'إنبات',
-  'Tasselling / silking': 'تزهير السنابل',
-  'Kernel fill': 'امتلاء الحبوب',
-  'Milk stage / harvest window': 'طور الحليب - جاهز للحصاد',
-  'Leaf development': 'نمو الأوراق',
-  'Head formation': 'تكوّن الرأس',
-  'Harvest-ready head': 'الرأس جاهز للحصاد',
-  'Pod fill': 'امتلاء القرون',
-  'Harvest window': 'نافذة الحصاد',
-  'Colour change / maturity': 'تغيّر اللون - النضج',
-  'Vine growth': 'نمو المتسلقات',
-  'Fruiting / harvest window': 'إثمار - جاهز للحصاد',
-  'Seed fill': 'امتلاء البذور',
-  'Head dry-down / harvest-ready': 'جفاف الرأس - جاهز للحصاد',
-  'Bud break': 'تفتّح البراعم',
-  'Fruit set / berry growth': 'عقد الثمار - نمو الحبات',
-  'Véraison (colour change)': 'تغيّر لون الحبوب (فيرزون)',
-  'Harvest-ready': 'جاهز للحصاد',
-  'Fruit sizing': 'تكبّر الثمار',
-  'Rind hardening / harvest-ready': 'تصلّب القشرة - جاهز للحصاد',
-};
-const STRESS_AR = {
-  drought: 'عطش شديد', dry: 'جفاف خفيف', waterlogging: 'غرق التربة', wet: 'رطوبة زائدة',
-  heat: 'حرارة مرتفعة', cold: 'برد شديد', humid: 'رطوبة هواء عالية', 'dry-air': 'جفاف الهواء', light: 'نقص إضاءة',
+// Most crops already have a clear English name on their profile (crops.js);
+// only a couple need a shorter, more common label for this simplified screen.
+const CROP_NAME_OVERRIDE = { maize: 'Corn' };
+const STATUS_LABEL = {
+  healthy: 'Healthy', attention: 'Needs attention', critical: 'Critical', ready: 'Ready to harvest', unknown: 'Waiting for data',
 };
 
-const stageAr = (name) => STAGE_AR[name] || name;
-const cropName = (key) => CROP_NAME_AR[key] || key;
+const cropName = (key, profile) => CROP_NAME_OVERRIDE[key] || profile.name;
 
 function etaText(field) {
   if (!field.config.plantingDate) return '';
-  if (field.harvest.status === 'ready') return 'جاهز الآن';
+  if (field.harvest.status === 'ready') return 'Ready now';
   const days = Math.round(field.harvest.daysRemaining);
   if (!Number.isFinite(days)) return '';
-  if (days <= 0) return 'خلال ساعات';
-  return `باقي ~${days} يوم`;
+  if (days <= 0) return 'Within hours';
+  return `~${days} day${days === 1 ? '' : 's'} left`;
 }
 
 export class LiveView {
   constructor({
     onSelectField, onSetFieldMode, onSetManualStage, onSetManualControl,
     onHarvest, onPlant, onSetFarmMode, onSetSpeed, onToggleView,
+    onUndo, onHasUndo,
   }) {
     this.onSelectField = onSelectField;
     this.onSetFieldMode = onSetFieldMode;
@@ -78,9 +46,12 @@ export class LiveView {
     this.onSetFarmMode = onSetFarmMode;
     this.onSetSpeed = onSetSpeed;
     this.onToggleView = onToggleView;
+    this.onUndo = onUndo;
+    this.onHasUndo = onHasUndo;
 
     this.active = true; // live (simplified) mode is the default screen
     this.selected = null;
+    this.expandedDetails = new Set(); // field ids with "More details" open
 
     this.el = {
       leftFull: $('left-full'), leftLive: $('left-live'),
@@ -105,6 +76,19 @@ export class LiveView {
       });
     });
 
+    // On narrow screens the right panel (crop detail/controls) becomes a
+    // slide-up bottom sheet: tap its handle strip to open or close it.
+    this.el.panelRight = document.querySelector('.panel-right');
+    if (this.el.panelRight) {
+      this.el.panelRight.addEventListener('click', (event) => {
+        if (!this.active || window.innerWidth > 1180) return;
+        const open = document.body.classList.contains('live-sheet-open');
+        if (!open) { document.body.classList.add('live-sheet-open'); return; }
+        const rect = this.el.panelRight.getBoundingClientRect();
+        if (event.clientY - rect.top < 46) document.body.classList.remove('live-sheet-open');
+      });
+    }
+
     this.applyVisibility();
   }
 
@@ -121,7 +105,9 @@ export class LiveView {
     this.el.quickViews.classList.toggle('hidden', !this.active);
     this.el.topbarLive.classList.toggle('hidden', !this.active);
     this.el.alertBar.classList.toggle('hidden', !this.active);
-    this.el.viewToggle.textContent = this.active ? 'العرض الكامل' : 'العرض المبسط';
+    document.body.classList.toggle('live-sheet-ready', this.active);
+    if (!this.active) document.body.classList.remove('live-sheet-open');
+    this.el.viewToggle.textContent = this.active ? 'Full View' : 'Simple View';
   }
 
   selectField(fieldId) {
@@ -140,6 +126,7 @@ export class LiveView {
     this.renderFarmStatus(fields);
   }
 
+  // Left panel: one card per crop (icon, stage, growth %, time left, status).
   renderCards(fields) {
     let html = '<div class="live-crop-grid">';
     fields.forEach((field) => {
@@ -151,16 +138,16 @@ export class LiveView {
         <div class="live-crop-card ${planted ? status : 'fallow'}${this.selected === field.id ? ' selected' : ''}" data-field="${field.id}">
           <div class="live-crop-head">
             <span class="live-crop-icon">${CROP_ICON[field.config.crop] || '🌱'}</span>
-            <span class="live-crop-badge ${planted ? status : 'unknown'}">${planted ? STATUS_AR[status] : 'أرض فارغة'}</span>
+            <span class="live-crop-badge ${planted ? status : 'unknown'}">${planted ? STATUS_LABEL[status] : 'Bare land'}</span>
           </div>
-          <div class="live-crop-name">${cropName(field.config.crop)} · ${field.name}</div>
-          <div class="live-crop-stage">${planted ? stageAr(field.stage.name) : 'بانتظار الزراعة'}</div>
-          ${planted ? `<div class="live-progress"><i style="width:${pct}%"></i></div><div class="live-crop-eta">${etaText(field)}</div>` : ''}
+          <div class="live-crop-name">${cropName(field.config.crop, field.profile)} · ${field.name}</div>
+          <div class="live-crop-stage">${planted ? field.stage.name : 'Waiting to be planted'}</div>
+          ${planted ? `<div class="live-progress"><i style="width:${pct}%"></i></div><div class="live-crop-eta">${pct}% · ${etaText(field)}</div>` : ''}
         </div>`;
     });
     html += '</div>';
-    this.el.rightLive.innerHTML = html;
-    this.el.rightLive.querySelectorAll('[data-field]').forEach((card) => {
+    this.el.leftLive.innerHTML = html;
+    this.el.leftLive.querySelectorAll('[data-field]').forEach((card) => {
       card.addEventListener('click', () => {
         this.selected = card.dataset.field;
         this.onSelectField(this.selected);
@@ -168,81 +155,98 @@ export class LiveView {
     });
   }
 
+  // Right panel: details and controls for the selected crop.
   renderDetail(field) {
-    if (!field) { this.el.leftLive.innerHTML = ''; return; }
+    if (!field) { this.el.rightLive.innerHTML = ''; return; }
     const s = field.simState;
     const planted = Boolean(field.config.plantingDate);
     if (!planted) {
-      this.el.leftLive.innerHTML = `
+      this.el.rightLive.innerHTML = `
         <div class="live-detail-title">${CROP_ICON[field.config.crop] || '🌱'} ${field.name}</div>
-        <div class="live-detail-sub">أرض فارغة بانتظار الزراعة - جاهزة لزراعة ${cropName(field.config.crop)}.</div>
-        <button type="button" class="btn btn-primary full" data-el="plant-btn">🌱 ازرع الآن</button>
+        <div class="live-detail-sub">Bare land, waiting to be planted - ready for ${cropName(field.config.crop, field.profile)}.</div>
+        <button type="button" class="btn btn-primary full" data-el="plant-btn">🌱 Plant Now</button>
       `;
-      this.el.leftLive.querySelector('[data-el="plant-btn"]').addEventListener('click', () => this.onPlant(field.id));
+      this.el.rightLive.querySelector('[data-el="plant-btn"]').addEventListener('click', () => this.onPlant(field.id));
       return;
     }
 
     const mode = s ? s.mode : 'auto';
     const pct = field.stage.progress !== null && field.stage.progress !== undefined
       ? Math.round(Math.min(1, field.stage.progress) * 100) : 0;
-    const stresses = field.health.stresses.map((item) => `<div class="${item.level === 'critical' ? 'critical' : ''}">• ${STRESS_AR[item.key] || item.text}</div>`).join('');
+    const stresses = field.health.stresses.map((item) => `<div class="${item.level === 'critical' ? 'critical' : ''}">• ${item.text}</div>`).join('');
     const switches = s ? s.manualControls : { irrigation: true, ventilation: true, lighting: true };
+    const expanded = this.expandedDetails.has(field.id);
+    const canUndo = mode === 'manual' && this.onHasUndo && this.onHasUndo(field.id);
 
-    this.el.leftLive.innerHTML = `
+    this.el.rightLive.innerHTML = `
       <div>
-        <div class="live-detail-title">${CROP_ICON[field.config.crop] || '🌱'} ${cropName(field.config.crop)} · ${field.name}</div>
-        <div class="live-detail-sub">${stageAr(field.stage.name)} · ${STATUS_AR[field.health.status]}${field.irrigating ? ' · 💧 جاري الري' : ''}</div>
+        <div class="live-detail-title">${CROP_ICON[field.config.crop] || '🌱'} ${cropName(field.config.crop, field.profile)} · ${field.name}</div>
+        <div class="live-detail-sub">${field.stage.name} · ${STATUS_LABEL[field.health.status]}${field.irrigating ? ' · 💧 Irrigating' : ''}</div>
       </div>
 
       <div class="live-progress" style="height:10px;"><i style="width:${pct}%"></i></div>
-      <div class="live-crop-eta">${etaText(field)} · دورة رقم ${s ? s.cycles + 1 : 1}</div>
+      <div class="live-crop-eta">${etaText(field)}</div>
 
       <div class="live-harvest-banner${field.harvest.status === 'ready' ? ' show' : ''}">
-        <span>🎉 ${cropName(field.config.crop)} جاهز للحصاد!</span>
+        <span>🎉 ${cropName(field.config.crop, field.profile)} is ready to harvest!</span>
       </div>
-      <button type="button" class="btn btn-primary full" data-el="harvest-btn">🌾 حصاد الآن</button>
+      <button type="button" class="btn btn-primary full" data-el="harvest-btn">🌾 Harvest Now</button>
 
       <div class="seg-group" style="align-self:flex-start;">
-        <button type="button" class="seg${mode === 'auto' ? ' active' : ''}" data-field-mode="auto">تلقائي</button>
-        <button type="button" class="seg${mode === 'manual' ? ' active' : ''}" data-field-mode="manual">يدوي</button>
+        <button type="button" class="seg${mode === 'auto' ? ' active' : ''}" data-field-mode="auto">Auto</button>
+        <button type="button" class="seg${mode === 'manual' ? ' active' : ''}" data-field-mode="manual">Manual</button>
       </div>
 
       ${mode === 'manual' ? `
         <div>
-          <label style="font-size:11.5px;color:var(--text-dim);">مرحلة النمو</label>
+          <label style="font-size:11.5px;color:var(--text-dim);">Growth stage</label>
           <input type="range" class="live-stage-slider" data-el="stage-slider"
             min="0" max="${field.profile.stages.length - 1}" step="1" value="${s.manualStageIndex}" />
         </div>
         <div class="live-switch-row">
-          <label>ري</label>
+          <label>Irrigation</label>
           <button type="button" class="live-switch${switches.irrigation ? ' on' : ''}" data-switch="irrigation"></button>
         </div>
         <div class="live-switch-row">
-          <label>تهوية</label>
+          <label>Ventilation</label>
           <button type="button" class="live-switch${switches.ventilation ? ' on' : ''}" data-switch="ventilation"></button>
         </div>
         <div class="live-switch-row">
-          <label>إضاءة</label>
+          <label>Lighting</label>
           <button type="button" class="live-switch${switches.lighting ? ' on' : ''}" data-switch="lighting"></button>
         </div>
+        ${canUndo ? '<button type="button" class="btn btn-ghost btn-small" data-el="undo-btn">↩ Undo last change</button>' : ''}
       ` : ''}
 
-      ${stresses ? `<div class="live-detail-stress">${stresses}</div>` : ''}
+      <button type="button" class="btn btn-ghost btn-small" data-el="more-details-toggle">${expanded ? 'Hide details ▴' : 'More details ▾'}</button>
+      ${expanded ? `
+        <div class="live-detail-more">
+          <div class="live-crop-eta">Cycle #${s ? s.cycles + 1 : 1} · ${pct}% grown</div>
+          ${stresses ? `<div class="live-detail-stress">${stresses}</div>` : '<div class="live-detail-stress">No issues detected.</div>'}
+        </div>
+      ` : ''}
     `;
 
-    this.el.leftLive.querySelector('[data-el="harvest-btn"]').addEventListener('click', () => this.onHarvest(field.id));
-    this.el.leftLive.querySelectorAll('[data-field-mode]').forEach((btn) => {
+    this.el.rightLive.querySelector('[data-el="harvest-btn"]').addEventListener('click', () => this.onHarvest(field.id));
+    this.el.rightLive.querySelectorAll('[data-field-mode]').forEach((btn) => {
       btn.addEventListener('click', () => this.onSetFieldMode(field.id, btn.dataset.fieldMode));
     });
-    const slider = this.el.leftLive.querySelector('[data-el="stage-slider"]');
-    if (slider) slider.addEventListener('input', () => this.onSetManualStage(field.id, Number(slider.value)));
-    this.el.leftLive.querySelectorAll('[data-switch]').forEach((btn) => {
+    const slider = this.el.rightLive.querySelector('[data-el="stage-slider"]');
+    if (slider) slider.addEventListener('change', () => this.onSetManualStage(field.id, Number(slider.value)));
+    this.el.rightLive.querySelectorAll('[data-switch]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.switch;
         const next = !btn.classList.contains('on');
         btn.classList.toggle('on', next);
         this.onSetManualControl(field.id, key, next);
       });
+    });
+    const undoBtn = this.el.rightLive.querySelector('[data-el="undo-btn"]');
+    if (undoBtn) undoBtn.addEventListener('click', () => this.onUndo(field.id));
+    const moreBtn = this.el.rightLive.querySelector('[data-el="more-details-toggle"]');
+    if (moreBtn) moreBtn.addEventListener('click', () => {
+      if (expanded) this.expandedDetails.delete(field.id); else this.expandedDetails.add(field.id);
+      this.renderDetail(field);
     });
   }
 
@@ -255,20 +259,20 @@ export class LiveView {
 
     let tone = 'ok';
     let icon = '🌿';
-    let text = 'كل المحاصيل بخير.';
+    let text = 'All crops are doing well.';
     if (critical) {
       tone = 'bad'; icon = '⚠️';
-      const reason = critical.health.stresses[0] ? STRESS_AR[critical.health.stresses[0].key] || '' : '';
-      text = `${cropName(critical.config.crop)} في ${critical.name} بحالة حرجة${reason ? ` - ${reason}` : ''}.`;
+      const reason = critical.health.stresses[0] ? critical.health.stresses[0].text : '';
+      text = `${cropName(critical.config.crop, critical.profile)} in ${critical.name} is in critical condition${reason ? ` - ${reason}` : ''}.`;
     } else if (ready) {
       tone = 'ok'; icon = '✅';
-      text = `${cropName(ready.config.crop)} في ${ready.name} جاهز للحصاد.`;
+      text = `${cropName(ready.config.crop, ready.profile)} in ${ready.name} is ready to harvest.`;
     } else if (irrigating) {
       tone = 'ok'; icon = '💧';
-      text = `${cropName(irrigating.config.crop)} عطشان، بدأ الري في ${irrigating.name}.`;
+      text = `${cropName(irrigating.config.crop, irrigating.profile)} is thirsty. Irrigation started in ${irrigating.name}.`;
     } else if (attention) {
       tone = 'warn'; icon = '🟡';
-      text = `${cropName(attention.config.crop)} في ${attention.name} يحتاج انتباه.`;
+      text = `${cropName(attention.config.crop, attention.profile)} in ${attention.name} needs attention.`;
     }
     this.el.alertBar.className = tone;
     this.el.alertBar.innerHTML = `<span class="live-alert-icon">${icon}</span><span>${text}</span>`;
@@ -278,9 +282,9 @@ export class LiveView {
     const planted = fields.filter((f) => f.config.plantingDate);
     const bad = planted.filter((f) => f.health.status === 'critical').length;
     const warn = planted.filter((f) => f.health.status === 'attention').length;
-    let text = 'المزرعة بخير';
+    let text = 'Farm is healthy';
     let cls = 'chip-ok';
-    if (bad) { text = `${bad} حقل بحالة حرجة`; cls = 'chip-bad'; } else if (warn) { text = `${warn} حقل يحتاج انتباه`; cls = 'chip-warn'; }
+    if (bad) { text = `${bad} field${bad === 1 ? '' : 's'} critical`; cls = 'chip-bad'; } else if (warn) { text = `${warn} field${warn === 1 ? '' : 's'} need attention`; cls = 'chip-warn'; }
     this.el.farmStatus.textContent = text;
     this.el.farmStatus.className = `chip ${cls}`;
   }

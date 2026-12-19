@@ -350,6 +350,8 @@ async function init() {
     onSetFarmMode: (mode) => growthSim.setModeAll(mode),
     onSetSpeed: (key) => growthSim.setSpeed(key),
     onToggleView: () => liveView.toggleView(),
+    onUndo: (fieldId) => growthSim.undoLastChange(fieldId),
+    onHasUndo: (fieldId) => growthSim.hasUndo(fieldId),
   });
 
   // The guided tour highlights the technical dashboard's own panels, so
@@ -1125,10 +1127,10 @@ function bindUi() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Vineyard inspection robot panel (Arabic)                           */
+/* Vineyard inspection robot panel                                    */
 /* ------------------------------------------------------------------ */
 const ROBOT_STATE_LABELS = {
-  driving: 'يتنقل', inspecting: 'يفحص كرمة', returning: 'عائد للشحن', charging: 'يشحن',
+  driving: 'Driving', inspecting: 'Inspecting vine', returning: 'Returning to charge', charging: 'Charging',
 };
 
 function setupRobotPanel() {
@@ -1168,7 +1170,7 @@ function setupRobotPanel() {
       cell.className = `robot-map-cell ${status === 'unknown' ? '' : status}`.trim();
     });
     const inspected = snap.vineStatuses.filter((s) => s !== 'unknown').length;
-    $('robot-map-chip').textContent = `${inspected}/${snap.vineStatuses.length} مفحوصة`;
+    $('robot-map-chip').textContent = `${inspected}/${snap.vineStatuses.length} inspected`;
   }
 
   refresh();
