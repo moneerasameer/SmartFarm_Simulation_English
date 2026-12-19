@@ -15,6 +15,11 @@ function formatNumber(value, digits = 1, suffix = '') {
 
 export class DashboardPanels {
   constructor() {
+    // Simple View shows plain, everyday words for a few technical topbar
+    // labels; Full View always keeps the original technical wording.
+    this.simple = false;
+    this.lastSource = null;
+    this.lastSample = null;
     this.el = {
       originBadge: $('data-origin-badge'),
       transportLabel: $('transport-label'),
@@ -23,6 +28,7 @@ export class DashboardPanels {
       pumpPill: $('pump-pill'),
       pumpPillText: $('pump-pill').querySelector('span'),
       samplePill: $('sample-pill'),
+      samplePillLabel: $('sample-pill-label'),
       alertCount: $('alert-count'),
       tabAlertCount: $('tab-alert-count'),
       clock: $('clock'),
@@ -90,11 +96,37 @@ export class DashboardPanels {
     this.el.playState.className = `chip ${tone}`.trim();
   }
 
-  setSource({ origin, transportLabel, datasetName, rows }) {
+  /** Call when Simple/Full View is toggled, so the topbar wording updates
+   *  immediately without waiting for the next frame or source change. */
+  setSimpleMode(active) {
+    this.simple = active;
+    this.el.samplePillLabel.classList.toggle('hidden', active);
+    if (this.lastSource) this.applySourceText(this.lastSource);
+    if (this.lastSample) this.applySampleText(this.lastSample);
+  }
+
+  applySourceText({ origin, transportLabel }) {
     const measured = origin === 'measured';
-    this.el.originBadge.textContent = measured ? 'MEASURED · live sensor' : 'SIMULATED · recorded dataset';
     this.el.originBadge.className = `badge ${measured ? 'badge-live' : 'badge-sim'}`;
-    this.el.transportLabel.textContent = transportLabel;
+    if (this.simple) {
+      this.el.originBadge.textContent = 'Simulation';
+      this.el.transportLabel.textContent = measured ? 'Live sensors' : 'Demo data';
+    } else {
+      this.el.originBadge.textContent = measured ? 'MEASURED · live sensor' : 'SIMULATED · recorded dataset';
+      this.el.transportLabel.textContent = transportLabel;
+    }
+  }
+
+  applySampleText({ displaySample, total }) {
+    this.el.samplePill.textContent = this.simple
+      ? `Reading ${displaySample} of ${total || '—'}`
+      : `${displaySample} / ${total || '—'}`;
+  }
+
+  setSource({ origin, transportLabel, datasetName, rows }) {
+    this.lastSource = { origin, transportLabel, datasetName, rows };
+    const measured = origin === 'measured';
+    this.applySourceText({ origin, transportLabel });
     this.el.measurementTag.textContent = measured ? 'measured' : 'simulated';
     this.el.measurementTag.className = `chip ${measured ? 'chip-ok' : 'chip-cyan'}`;
     this.el.footerSource.textContent = measured
@@ -195,7 +227,8 @@ export class DashboardPanels {
 
     this.setPump(decision.pump, decision);
     const displaySample = Number.isFinite(frame.sample) ? frame.sample + 1 : '—';
-    this.el.samplePill.textContent = `${displaySample} / ${this.totalSamples || '—'}`;
+    this.lastSample = { displaySample, total: this.totalSamples };
+    this.applySampleText(this.lastSample);
     this.currentAgreement = agreement;
 
     this.el.pktTx.textContent = String(stats.sent);

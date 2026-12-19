@@ -31,7 +31,7 @@ import { GrowthSimulator } from './intel/growth-sim.js';
 import { analyzeMaturityImage, imageFileToPixels } from './intel/vision.js';
 import { fetchForecast } from './intel/weather.js';
 import { FarmIntelView } from './ui/farm-intel-view.js';
-import { LiveView } from './ui/live-view.js';
+import { LiveView, CROP_CAMERA } from './ui/live-view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -338,7 +338,13 @@ async function init() {
   farmIntelView.buildFields(farmIntel.fields);
 
   liveView = new LiveView({
-    onSelectField: (fieldId) => { if (world) world.selectField(fieldId); },
+    onSelectField: (fieldId) => {
+      if (!world) return;
+      world.selectField(fieldId);
+      const config = farmIntel.field(fieldId);
+      const cameraKey = config && CROP_CAMERA[config.crop];
+      if (cameraKey) world.setView(cameraKey);
+    },
     onSetFieldMode: (fieldId, mode) => growthSim.setMode(fieldId, mode),
     onSetManualStage: (fieldId, index) => growthSim.setManualStage(fieldId, index),
     onSetManualControl: (fieldId, key, value) => growthSim.setManualControl(fieldId, key, value),
@@ -347,11 +353,17 @@ async function init() {
       farmIntel.configureField(fieldId, { plantingDate: farmIntel.seasonDate, origin: ORIGIN.user });
       refreshFarmIntel();
     },
+    onQuickWater: (fieldId) => {
+      growthSim.setMode(fieldId, 'manual');
+      growthSim.setManualControl(fieldId, 'irrigation', true);
+    },
     onSetFarmMode: (mode) => growthSim.setModeAll(mode),
     onSetSpeed: (key) => growthSim.setSpeed(key),
     onToggleView: () => liveView.toggleView(),
     onUndo: (fieldId) => growthSim.undoLastChange(fieldId),
     onHasUndo: (fieldId) => growthSim.hasUndo(fieldId),
+    panels,
+    world,
   });
 
   // The guided tour highlights the technical dashboard's own panels, so
@@ -1196,7 +1208,12 @@ function bindComponentPicking() {
     if (fieldId) {
       world.selectField(fieldId);
       if (farmIntelView) farmIntelView.selectField(fieldId);
-      openTab('farm-ai');
+      if (liveView && liveView.active) {
+        liveView.selectField(fieldId);
+        liveView.render(liveView.lastFields);
+      } else {
+        openTab('farm-ai');
+      }
       return;
     }
     const id = world.pickComponent(event.clientX, event.clientY);

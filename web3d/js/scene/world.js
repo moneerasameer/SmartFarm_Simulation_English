@@ -13,6 +13,7 @@ import { SITE } from '../config.js';
 import { LabelLayer } from './labels.js';
 import { createVineyardRobot } from './vineyard-robot.js';
 import { createRobotTelemetrySource } from '../intel/robot-sim.js';
+import { fieldStatus, STATUS_LABEL, STATUS_TONE } from '../intel/status.js';
 
 /* ------------------------------------------------------------------ */
 /* Deterministic pseudo-random generator (reproducible plant layout)   */
@@ -2051,6 +2052,14 @@ export function createWorld({ canvas, labelsContainer }) {
     });
   }
 
+  // Simple View asks for short field labels (crop name + status only) so
+  // four labels sitting close together overlap far less than the full
+  // technical readout Full View shows (status + soil % + irrigation icon).
+  let compactLabels = false;
+  function setCompactLabels(value) {
+    compactLabels = Boolean(value);
+  }
+
   /**
    * Apply one intelligence snapshot to the 3D farm.
    * @param {{fields:Array, weather:object, decision:object}} snapshot
@@ -2060,7 +2069,8 @@ export function createWorld({ canvas, labelsContainer }) {
       const visual = zoneVisuals[field.id];
       const extra = fieldIntel[field.id];
       if (!visual || !extra) return;
-      const status = field.health.status;
+      const simpleStatus = fieldStatus(field);
+      const status = STATUS_TONE[simpleStatus];
       extra.status = status;
       extra.readiness = field.harvest.status === 'ready' ? 1 : Math.min(1, (field.harvest.readiness || 0) / 100);
       extra.irrigating = Boolean(field.irrigating);
@@ -2106,12 +2116,15 @@ export function createWorld({ canvas, labelsContainer }) {
       const weight = field.irrigating ? 1.4 : 0.18;
       dripMaterials[field.id].emissiveIntensity = weight;
 
-      const text = {
-        healthy: 'Healthy', attention: 'Needs attention', critical: 'CRITICAL', ready: 'READY FOR HARVEST', unknown: 'waiting for data',
-      }[status];
-      const soil = Number.isFinite(field.soil) ? ` · soil ${field.soil.toFixed(0)} %` : '';
-      labels.setTitle(`field-${field.id}`, `${field.name} · ${field.profile.name}`);
-      labels.setValue(`field-${field.id}`, `${text}${soil}${field.irrigating ? ' · 💧' : ''}`);
+      const text = STATUS_LABEL[simpleStatus];
+      if (compactLabels) {
+        labels.setTitle(`field-${field.id}`, field.profile.name);
+        labels.setValue(`field-${field.id}`, text);
+      } else {
+        const soil = field.config.plantingDate && Number.isFinite(field.soil) ? ` · soil ${field.soil.toFixed(0)} %` : '';
+        labels.setTitle(`field-${field.id}`, `${field.name} · ${field.profile.name}`);
+        labels.setValue(`field-${field.id}`, `${text}${soil}${field.irrigating ? ' · 💧' : ''}`);
+      }
       labels.setState(`field-${field.id}`, { className: `field ${status}${extra.selected ? ' selected' : ''}` });
     });
 
@@ -2364,6 +2377,7 @@ export function createWorld({ canvas, labelsContainer }) {
     pickField,
     selectField,
     setFarmIntel,
+    setCompactLabels,
     fieldIntel,
     screenPositionOf,
     setView,

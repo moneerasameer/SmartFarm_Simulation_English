@@ -132,6 +132,7 @@ export const SITE = {
     grape: { position: [-36, 10, 8], target: [-28, 1, -8] },
     greenhouse: { position: [-36, 10, 30], target: [-28, 1, 14] },
     maize: { position: [-12, 10, 30], target: [-4, 1, 14] },
+    pumpkin: { position: [-12, 10, 8], target: [-4, 1, -8] },
     robotView: { position: [-28, 15, 12], target: [-28, 0, -8] },
   },
 };

@@ -167,7 +167,7 @@ echo "--------------------------------------------------------------"
 if [ "$STATIC_STATUS" -eq 0 ] && [ "$LOGIC_STATUS" -eq 0 ] \
   && [ "$PRES_STATUS" -eq 0 ] && [ "$INTEL_STATUS" -eq 0 ] \
   && [ "$DASH_STATUS" -eq 0 ] && [ "$SYNC_STATUS" -eq 0 ]; then
-  echo "RESULT: PASS — static 8/8, logic 13/13, presentation 29/29, intel 34/34, dashboard 17/17, picking OK"
+  echo "RESULT: PASS — static 8/8, logic 13/13, presentation 29/29, intel 44/44, dashboard 17/17, picking OK"
   exit 0
 fi
 echo "RESULT: FAIL — see the sections above"

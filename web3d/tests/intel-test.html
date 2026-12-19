@@ -27,6 +27,8 @@ import { assessCropHealth } from '../js/intel/health.js';
 import { evaluateWeather, parseOpenMeteo, scenarioForecast } from '../js/intel/weather.js';
 import { FarmIntelligence } from '../js/intel/farm-intel.js';
 import { analyzeMaturityImage } from '../js/intel/vision.js';
+import { fieldStatus, FIELD_STATUS } from '../js/intel/status.js';
+import { GrowthSimulator } from '../js/intel/growth-sim.js';
 
 const results = [];
 const check = (name, passed, detail = '') => {
@@ -231,6 +233,59 @@ try {
   check('image: mostly red tomatoes -> high ripeness', ripe.value > 70, `${ripe.value} % · ${ripe.cue}`);
   check('image: mostly green tomatoes -> low ripeness', green.value < 30, `${green.value} % · ${green.cue}`);
   check('image: unsupported crop is refused, not guessed', analyzeMaturityImage(make(() => [0, 0, 0]), null).supported === false);
+}
+
+/* ---------- 12. shared field status (cards/labels/alerts must agree) ---------- */
+{
+  const makeField = (over = {}) => ({
+    config: { plantingDate: '2026-01-01', crop: 'maize' },
+    harvest: { status: 'growing' },
+    health: { status: 'healthy', stresses: [] },
+    irrigating: false,
+    ...over,
+  });
+
+  check('not planted -> not_planted, regardless of health', fieldStatus(makeField({
+    config: { plantingDate: null, crop: 'tomato' }, health: { status: 'healthy', stresses: [] },
+  })) === FIELD_STATUS.NOT_PLANTED);
+
+  check('harvest ready -> ready, even if also irrigating or attention',
+    fieldStatus(makeField({ harvest: { status: 'ready' }, irrigating: true, health: { status: 'attention', stresses: [{ key: 'drought', text: 'dry' }] } })) === FIELD_STATUS.READY);
+
+  check('critical health -> problem', fieldStatus(makeField({ health: { status: 'critical', stresses: [] } })) === FIELD_STATUS.PROBLEM);
+
+  check('the exact reported bug: healthy status but pump already irrigating -> needs_water, not growing',
+    fieldStatus(makeField({ health: { status: 'healthy', stresses: [] }, irrigating: true })) === FIELD_STATUS.NEEDS_WATER);
+
+  check('attention + a water-related stress -> needs_water',
+    fieldStatus(makeField({ health: { status: 'attention', stresses: [{ key: 'drought', text: 'dry soil' }] } })) === FIELD_STATUS.NEEDS_WATER);
+
+  check('attention + a non-water stress (heat) -> problem, not needs_water',
+    fieldStatus(makeField({ health: { status: 'attention', stresses: [{ key: 'heat', text: 'too hot' }] } })) === FIELD_STATUS.PROBLEM);
+
+  check('nothing wrong, not yet ready -> growing', fieldStatus(makeField()) === FIELD_STATUS.GROWING);
+}
+
+/* ---------- 13. harvest rule: never ready before predictHarvest says ready ---------- */
+{
+  const intel = new FarmIntelligence({ zones: SITE.zones, seasonDate: SEASON, mode: 'supervised' });
+  const growth = new GrowthSimulator(intel, SITE.zones.map((z) => z.id));
+  const fieldId = SITE.zones.find((z) => z.id !== 'A').id;
+
+  const before = growth.harvestNow(fieldId);
+  check('harvestNow refuses a crop that is not ready yet', before === null);
+
+  // Force the field to its last growth stage, which is what predictHarvest
+  // treats as "ready" - only then should harvestNow actually harvest.
+  growth.setMode(fieldId, 'manual');
+  const profile = cropProfile(intel.field(fieldId).crop);
+  growth.setManualStage(fieldId, profile.stages.length - 1);
+  growth.tick(0.1);
+  const readyField = growth.lastFields.find((f) => f.id === fieldId);
+  check('manual stage set to the final stage -> predictHarvest reports ready', readyField.harvest.status === 'ready', readyField.harvest.status);
+
+  const result = growth.harvestNow(fieldId);
+  check('harvestNow succeeds once the crop is actually ready', result !== null);
 }
 
 check('crop knowledge base has crop-specific maturity criteria', Object.values(CROPS).every((c) => c.indicator && c.indicator.threshold > 0),

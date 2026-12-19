@@ -46,18 +46,19 @@
       <button type="button" class="seg active" data-mode="auto">Auto</button>
       <button type="button" class="seg" data-mode="manual">Manual</button>
     </div>
-    <div class="seg-group" id="live-speed-toggle">
-      <button type="button" class="seg" data-speed="stop">Pause</button>
-      <button type="button" class="seg active" data-speed="x1">1x</button>
-      <button type="button" class="seg" data-speed="x5">5x</button>
-      <button type="button" class="seg" data-speed="x20">20x</button>
-    </div>
+    <select class="speed-select" id="live-speed-select" title="Time speed" aria-label="Time speed">
+      <option value="stop">Pause</option>
+      <option value="x1" selected>Speed: 1×</option>
+      <option value="x5">Speed: 5×</option>
+      <option value="x20">Speed: 20×</option>
+    </select>
+    <button type="button" class="icon-btn" id="live-help-btn" title="Show the quick tips again" aria-label="Show the quick tips again">?</button>
   </div>
 
   <div class="topbar-right">
     <button class="btn btn-ghost btn-small" id="live-view-toggle" title="Switch between the simplified live view and the full technical dashboard">Full View</button>
     <div class="metric-mini">
-      <span class="metric-mini-label">Sample</span>
+      <span class="metric-mini-label" id="sample-pill-label">Sample</span>
       <strong id="sample-pill">0 / 0</strong>
     </div>
     <button class="btn btn-primary btn-small present-btn" id="present-btn" title="Guided academic presentation (P)">Guided demo</button>
@@ -67,6 +68,24 @@
     <div class="clock" id="clock">--:--:--</div>
   </div>
 </header>
+
+<!-- ======================= SIMPLE VIEW: ONE-SENTENCE STATUS ======================= -->
+<div class="simple-banner hidden" id="simple-banner">
+  <span class="simple-banner-icon" id="simple-banner-icon">🌿</span>
+  <span class="simple-banner-text" id="simple-banner-text">All crops are growing well.</span>
+</div>
+
+<!-- ======================= SIMPLE VIEW: FIRST-TIME TIPS ======================= -->
+<div class="simple-tips hidden" id="simple-tips">
+  <div class="simple-tip-card">
+    <p class="simple-tip-text" id="simple-tip-text">These are your crops.</p>
+    <div class="simple-tip-foot">
+      <span class="simple-tip-dots" id="simple-tip-dots"></span>
+      <button type="button" class="btn btn-ghost btn-small" id="simple-tip-skip">Skip</button>
+      <button type="button" class="btn btn-primary btn-small" id="simple-tip-next">Next</button>
+    </div>
+  </div>
+</div>
 
 <!-- ======================= WORKSPACE ======================= -->
 <main class="workspace">
@@ -263,18 +282,11 @@
 
     <div class="view-buttons">
       <button class="btn btn-ghost btn-small active" data-view="overview">Overview</button>
-      <button class="btn btn-ghost btn-small" data-view="fields">Fields</button>
-      <button class="btn btn-ghost btn-small" data-view="pump">Pump &amp; tank</button>
-      <button class="btn btn-ghost btn-small" data-view="gateway">Gateway</button>
-      <button class="btn btn-ghost btn-small" data-view="station">Station</button>
+      <button class="btn btn-ghost btn-small tech-view-btn" data-view="fields">Fields</button>
+      <button class="btn btn-ghost btn-small tech-view-btn" data-view="pump">Pump &amp; tank</button>
+      <button class="btn btn-ghost btn-small tech-view-btn" data-view="gateway">Gateway</button>
+      <button class="btn btn-ghost btn-small tech-view-btn" data-view="station">Station</button>
       <button class="btn btn-ghost btn-small" id="labels-toggle" title="Show/hide sensor labels">Labels: on</button>
-    </div>
-
-    <div class="view-buttons live-quick-views hidden" id="live-quick-views">
-      <button class="btn btn-ghost btn-small" data-view="grape">🍇 Vineyard</button>
-      <button class="btn btn-ghost btn-small" data-view="greenhouse">🍅 Greenhouse</button>
-      <button class="btn btn-ghost btn-small" data-view="maize">🌽 Corn Field</button>
-      <button class="btn btn-ghost btn-small" data-view="robotView">🤖 Robot</button>
     </div>
 
     <div class="legend">

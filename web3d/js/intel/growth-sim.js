@@ -146,10 +146,13 @@ export class GrowthSimulator {
     this.autoHarvest = Boolean(enabled);
   }
 
-  /** Force a harvest right now, regardless of auto/manual mode or readiness. */
+  /** Harvest now, regardless of auto/manual mode - but never before the crop
+   *  is actually ready. The button is hidden earlier than this too, but the
+   *  rule is enforced here as well so it cannot be triggered any other way. */
   harvestNow(fieldId) {
     const field = this.lastFields.find((item) => item.id === fieldId);
     if (!field || !field.config.plantingDate) return null;
+    if (field.harvest.status !== 'ready') return null;
     return this.finishHarvest(field.config, field.profile, field);
   }
 

@@ -857,42 +857,55 @@ body.presenting .workspace { grid-template-columns: 316px minmax(0, 1fr) 486px; 
 .seg.active { background: rgba(52, 211, 153, .16); color: #8bffdd; }
 #live-speed-toggle .seg.active { background: rgba(34, 211, 238, .16); color: #8beeff; }
 
-.live-quick-views { top: 48px; }
-
 /* Left panel: one card per crop. */
-#left-live { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.live-crop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+#left-live { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.live-crop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .live-crop-card {
   min-width: 0;
-  border: 1px solid var(--line); border-radius: 12px; padding: 10px;
-  background: rgba(10, 21, 36, .6); border-left: 3px solid var(--line);
-  display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: left;
+  border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+  background: rgba(10, 21, 36, .6); border-left: 4px solid var(--line);
+  display: flex; flex-direction: column; gap: 7px; cursor: pointer; text-align: left;
 }
 .live-crop-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-crop-card.selected { border-color: rgba(34, 211, 238, .5); box-shadow: 0 0 0 1px rgba(34, 211, 238, .25) inset; }
-.live-crop-card.healthy { border-left-color: var(--green); }
-.live-crop-card.attention { border-left-color: var(--amber); }
-.live-crop-card.critical { border-left-color: var(--red); }
+.live-crop-card.growing { border-left-color: var(--green); }
+.live-crop-card.needs_water { border-left-color: var(--amber); }
+.live-crop-card.problem { border-left-color: var(--red); }
 .live-crop-card.ready { border-left-color: #8beeff; }
-.live-crop-card.fallow { border-left-color: var(--line); opacity: .75; }
+.live-crop-card.not_planted { border-left-color: var(--line); opacity: .75; }
+.live-crop-card:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
 .live-crop-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.live-crop-icon { font-size: 20px; }
-.live-crop-name { font-weight: 700; font-size: 13px; }
-.live-crop-badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
-.live-crop-badge.healthy { background: rgba(52, 211, 153, .16); color: #9ff5c4; }
-.live-crop-badge.attention { background: rgba(245, 158, 11, .16); color: #ffd48a; }
-.live-crop-badge.critical { background: rgba(239, 68, 68, .18); color: #ffb4b4; }
+.live-crop-icon { font-size: 22px; }
+.live-crop-name { font-weight: 700; font-size: 14px; }
+.live-crop-badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+.live-crop-badge.growing { background: rgba(52, 211, 153, .16); color: #9ff5c4; }
+.live-crop-badge.needs_water { background: rgba(245, 158, 11, .16); color: #ffd48a; }
+.live-crop-badge.problem { background: rgba(239, 68, 68, .18); color: #ffb4b4; }
 .live-crop-badge.ready { background: rgba(34, 211, 238, .18); color: #8beeff; }
-.live-crop-badge.unknown { background: rgba(148, 163, 184, .14); color: var(--text-dim); }
-.live-crop-stage { font-size: 11.5px; color: var(--text-dim); }
-.live-progress { height: 7px; border-radius: 999px; background: rgba(148, 163, 184, .16); overflow: hidden; }
+.live-crop-badge.not_planted { background: rgba(148, 163, 184, .14); color: var(--text-dim); }
+.live-crop-stage { font-size: 12px; color: var(--text-dim); }
+.live-progress { height: 8px; border-radius: 999px; background: rgba(148, 163, 184, .16); overflow: hidden; }
 .live-progress > i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #34d399); }
-.live-crop-eta { font-size: 10.5px; color: var(--text-faint); }
+.live-crop-eta { font-size: 12px; color: var(--text-faint); }
+.simple-card-btn {
+  margin-top: 2px; min-height: 44px; border-radius: 10px; border: none; cursor: pointer;
+  font-size: 13.5px; font-weight: 700; color: #04121c;
+}
+.simple-card-btn.needs_water { background: linear-gradient(180deg, #fbbf24, #f59e0b); }
+.simple-card-btn.problem { background: linear-gradient(180deg, #fca5a5, #ef4444); color: #2b0b0b; }
+.simple-card-btn.ready { background: linear-gradient(180deg, #67e8f9, #22d3ee); }
+.simple-card-btn.not_planted { background: linear-gradient(180deg, #86efac, #34d399); }
+.simple-card-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* Right panel: details and controls for the selected crop. */
-#right-live { padding: 12px; display: flex; flex-direction: column; gap: 12px; text-align: left; }
-.live-detail-title { font-size: 15px; font-weight: 750; }
-.live-detail-sub { font-size: 11.5px; color: var(--text-dim); }
+/* Right panel: opens only once a crop is selected, and can be closed. */
+#right-live { padding: 14px; display: flex; flex-direction: column; gap: 12px; text-align: left; position: relative; }
+.simple-detail-close {
+  position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel-3); color: var(--text-dim); cursor: pointer; font-size: 14px;
+}
+.simple-detail-close:hover { color: var(--text); }
+.live-detail-title { font-size: 16px; font-weight: 750; }
+.live-detail-sub { font-size: 12.5px; color: var(--text-dim); }
 .live-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .live-switch-row label { font-size: 12px; color: var(--text-dim); }
 .live-switch {
@@ -906,26 +919,74 @@ body.presenting .workspace { grid-template-columns: 316px minmax(0, 1fr) 486px; 
 .live-switch.on { background: rgba(52, 211, 153, .5); }
 .live-switch.on::after { transform: translateX(17px); background: #e8fff6; }
 .live-stage-slider { width: 100%; }
-.live-detail-more { display: flex; flex-direction: column; gap: 8px; }
-.live-detail-stress { font-size: 11px; color: var(--text-faint); display: flex; flex-direction: column; gap: 3px; }
+.live-detail-stress { font-size: 12px; color: var(--text-faint); display: flex; flex-direction: column; gap: 4px; }
 .live-detail-stress .critical { color: #ffb4b4; }
-.live-harvest-banner {
-  display: none; align-items: center; justify-content: space-between; gap: 8px;
-  background: rgba(34, 211, 238, .12); border: 1px solid rgba(34, 211, 238, .4);
-  border-radius: 10px; padding: 9px 10px; font-size: 12px; font-weight: 700; color: #8beeff;
-}
-.live-harvest-banner.show { display: flex; }
+.live-crop-eta a { color: #8beeff; }
 
 #live-alert-bar {
-  margin: 0 10px 10px; padding: 9px 14px; border-radius: 12px;
+  margin: 0 10px 10px; padding: 10px 14px; border-radius: 12px;
   background: linear-gradient(180deg, rgba(13, 22, 36, .85), rgba(9, 15, 25, .85));
   border: 1px solid var(--line-soft);
-  font-size: 12.5px; color: var(--text); display: flex; align-items: center; gap: 8px;
+  font-size: 13.5px; color: var(--text); display: flex; align-items: center; gap: 10px;
 }
-#live-alert-bar .live-alert-icon { font-size: 15px; }
+#live-alert-bar .live-alert-icon { font-size: 16px; }
 #live-alert-bar.ok { color: #9ff5c4; }
 #live-alert-bar.warn { color: #ffd48a; }
 #live-alert-bar.bad { color: #ffb4b4; }
+.simple-alert-viewall {
+  margin-left: auto; background: none; border: 1px solid var(--line-soft); color: inherit;
+  border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; min-height: 32px;
+}
+.simple-alert-viewall:hover { background: rgba(255, 255, 255, .06); }
+
+/* One clear sentence above the 3D scene. */
+.simple-banner {
+  display: flex; align-items: center; gap: 10px; margin: 0 10px 8px;
+  padding: 11px 16px; border-radius: 12px; font-size: 16px; font-weight: 700;
+  background: rgba(52, 211, 153, .12); border: 1px solid rgba(52, 211, 153, .35); color: #baf7dd;
+}
+.simple-banner.warn { background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .4); color: #ffe3ad; }
+.simple-banner.bad { background: rgba(239, 68, 68, .14); border-color: rgba(239, 68, 68, .45); color: #ffc3c3; }
+.simple-banner-icon { font-size: 19px; }
+
+/* Topbar: speed collapsed into a small menu, plus a Help button for tips. */
+.speed-select {
+  background: var(--panel-3); color: var(--text); border: 1px solid var(--line); border-radius: 9px;
+  padding: 7px 10px; font-size: 12px; font-weight: 650; cursor: pointer;
+}
+#live-help-btn {
+  width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel-3); color: var(--text-dim); font-weight: 800; cursor: pointer;
+}
+#live-help-btn:hover { color: var(--text); }
+
+/* Only Overview and Labels stay above the scene in Simple View. */
+body.simple-view .tech-view-btn { display: none; }
+
+/* Right panel: opens only once a crop is selected (desktop width - below
+   1180px the panel is a slide-up sheet instead, handled in that media query). */
+@media (min-width: 1181px) {
+  body.simple-view .panel-right { display: none; }
+  body.simple-view.simple-detail-open .panel-right { display: flex; }
+  body.simple-view .workspace { grid-template-columns: 338px minmax(0, 1fr); }
+  body.simple-view.simple-detail-open .workspace { grid-template-columns: 338px minmax(0, 1fr) 398px; }
+}
+
+/* First-time tips. */
+.simple-tips {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60;
+  width: min(420px, calc(100vw - 32px));
+}
+.simple-tip-card {
+  background: linear-gradient(180deg, rgba(14, 24, 40, .98), rgba(9, 15, 25, .98));
+  border: 1px solid rgba(34, 211, 238, .4); border-radius: 14px; padding: 16px 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+.simple-tip-text { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+.simple-tip-foot { display: flex; align-items: center; gap: 10px; }
+.simple-tip-dots { display: flex; gap: 6px; margin-right: auto; }
+.simple-tip-dots span { width: 7px; height: 7px; border-radius: 999px; background: var(--line); display: inline-block; }
+.simple-tip-dots span.on { background: #22d3ee; }
 
 @media (max-width: 1180px) {
   .topbar-live { order: 4; width: 100%; justify-content: flex-start; }
@@ -1219,7 +1280,17 @@ body.presenting .panel-right { border-color: rgba(34, 211, 238, .18); }
   .viewport-wrap { order: 1; height: 62vh; min-height: 440px; }
   .topbar { flex-wrap: wrap; height: auto; padding: 8px 12px; gap: 8px; }
   .topbar-center { order: 3; width: 100%; justify-content: flex-start; }
+  .topbar-right { flex-wrap: wrap; width: 100%; justify-content: flex-start; order: 2; }
   .flight-hud { display: none; }
   .stage-banner { display: none; }
   body.presenting .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+}
+@media (max-width: 480px) {
+  /* A phone screen is too narrow for every technical pill at once. Simple
+     View keeps only the required "Simulation" label here; Full View (built
+     for a technical user) is left exactly as it was. */
+  body.simple-view #transport-label,
+  body.simple-view #link-pill,
+  body.simple-view #pump-pill { display: none; }
+  body.simple-view .topbar-right .clock { display: none; }
 }
