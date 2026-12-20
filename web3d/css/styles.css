@@ -602,7 +602,14 @@ code {
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ============================== RIGHT PANEL ============================== */
-.tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+/* #right-full is panel-right's only sizing child; it must be a flex column
+   with a shrinkable main axis, or .tab-panels' flex:1/overflow-y:auto below
+   is inert (the panel grows to content height and the outer overflow:hidden
+   on .panel-right then clips the tail of long tabs like Farm AI instead of
+   scrolling it). */
+#right-full { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; height: 100%; }
+#right-live { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; flex: 0 0 auto; }
 .tab {
   position: relative;
   border: 1px solid transparent;
@@ -631,6 +638,7 @@ code {
 .tab-badge.hot { background: rgba(239, 68, 68, .22); color: #ffb4b4; }
 
 .tab-panels { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; }
+.tab-panels:focus { outline: none; }
 .tab-panel { display: none; flex-direction: column; gap: 9px; }
 .tab-panel.active { display: flex; }
 
